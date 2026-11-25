@@ -26,7 +26,11 @@ public class CorsConfig {
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toList();
-        config.setAllowedOrigins(origins);
+        // Patterns (vd "http://localhost:*", "http://192.168.*.*:*") thay vì so khớp
+        // chính xác: Vite đổi port khi 5173 bận và dev hay mở bằng 127.0.0.1 / IP LAN.
+        // Vẫn dùng được với allowCredentials(true), khác với allowedOrigins("*").
+        // Chuỗi origin cụ thể (prod) vẫn hoạt động như cũ.
+        config.setAllowedOriginPatterns(origins);
 
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
