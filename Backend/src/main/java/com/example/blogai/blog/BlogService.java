@@ -63,6 +63,20 @@ public class BlogService {
         return blog;
     }
 
+    /**
+     * Blog mà người gọi được phép xem: bài đã publish, hoặc bài nháp của chính họ.
+     * Nháp của người khác trả BLOG_NOT_EXISTED để không lộ cả việc bài tồn tại.
+     */
+    private Blog findVisibleBlog(UUID blogId, String currentUserId) {
+        Blog blog = findBlog(blogId);
+        boolean isAuthor = currentUserId != null
+                && blog.getAuthor().getId().equals(UUID.fromString(currentUserId));
+        if (blog.getStatus() != BlogStatus.PUBLISHED && !isAuthor) {
+            throw new AppException(ErrorCode.BLOG_NOT_EXISTED);
+        }
+        return blog;
+    }
+
     private User findUser(String userId) {
         return userRepository.findById(UUID.fromString(userId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
@@ -195,7 +209,7 @@ public class BlogService {
     }
 
     public List<BlogResponse> getAllBlogs() {
-        return blogRepository.findAll().stream()
+        return blogRepository.findByStatusOrderByCreatedAtDesc(BlogStatus.PUBLISHED).stream()
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);
                     response.setTags(getTagsByBlogId(blog.getId()));
@@ -230,7 +244,7 @@ public class BlogService {
     }
 
     public BlogResponse getBlogByBlogId(UUID blogId, String currentUserId) {
-        Blog blog = findBlog(blogId);
+        Blog blog = findVisibleBlog(blogId, currentUserId);
         UUID uid = currentUserId != null ? UUID.fromString(currentUserId) : null;
 
         BlogResponse response = buildResponse(blog, uid);
@@ -294,7 +308,7 @@ public class BlogService {
     }
 
     public List<BlogResponse> relatedBlog(Set<String> tags, UUID currentBlogId) {
-        return blogRepository.findBlogsByTagList(tags, currentBlogId)
+        return blogRepository.findBlogsByTagList(tags, currentBlogId, BlogStatus.PUBLISHED)
                 .stream()
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);
@@ -307,12 +321,12 @@ public class BlogService {
 
     @Transactional
     public BlogResponse toggleLike(UUID blogId, String userId) {
+        Blog blog = findVisibleBlog(blogId, userId);
         UUID uid = UUID.fromString(userId);
         int deleted = blogLikeRepository.deleteByIdBlogIdAndIdUserId(blogId, uid);
         if (deleted == 0) {
             blogLikeRepository.likeIfNotExists(blogId, uid);
         }
-        Blog blog = findBlog(blogId);
         BlogResponse response = buildResponse(blog);
         response.setTags(getTagsByBlogId(blogId));
         setLikeInfo(response, blogId, userId);
@@ -321,7 +335,7 @@ public class BlogService {
 
     @Transactional
     public int incrementView(UUID blogId, String currentUserId) {
-        Blog blog = findBlog(blogId);
+        Blog blog = findVisibleBlog(blogId, currentUserId);
 
         // Guest không đăng nhập → không tăng
         if (currentUserId == null) return blog.getViewCount();
@@ -343,7 +357,7 @@ public class BlogService {
     }
 
     public List<BlogResponse> get4BlogViewest(){
-        var blog = blogRepository.getFourBlogMostViewer();
+        var blog = blogRepository.findTop4ByStatusOrderByViewCountDesc(BlogStatus.PUBLISHED);
         return blog.stream().map(b -> {
             var response = buildResponse(b);
             setLikeInfo(response, b.getId(), null);
