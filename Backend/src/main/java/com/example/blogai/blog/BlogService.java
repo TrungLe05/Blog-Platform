@@ -53,6 +53,16 @@ public class BlogService {
 
     // ==================== PRIVATE HELPERS ====================
 
+    /** Blog đã tồn tại và người gọi là tác giả, nếu không ném lỗi trước khi sửa gì. */
+    private Blog findOwnedBlog(UUID blogId, String currentUserId) {
+        Blog blog = findBlog(blogId);
+        if (currentUserId == null
+                || !blog.getAuthor().getId().equals(UUID.fromString(currentUserId))) {
+            throw new AppException(ErrorCode.POST_ACCESS_DENIED);
+        }
+        return blog;
+    }
+
     private User findUser(String userId) {
         return userRepository.findById(UUID.fromString(userId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
@@ -241,8 +251,8 @@ public class BlogService {
     }
 
     @Transactional
-    public BlogResponse updateBlog(UUID blogId, UpdateBlogRequest request) {
-        Blog blog = findBlog(blogId);
+    public BlogResponse updateBlog(UUID blogId, UpdateBlogRequest request, String currentUserId) {
+        Blog blog = findOwnedBlog(blogId, currentUserId);
         Map<String, Tag> validTagMap = validateAndGetTags(request.getTags());
 
         blogMapper.updateBlog(blog, request);
@@ -266,15 +276,17 @@ public class BlogService {
         return response;
     }
 
-    public void deleteBlog(UUID blogId) {
-        // Xóa DB
-        blogRepository.deleteById(blogId);
+    public void deleteBlog(UUID blogId, String currentUserId) {
+        Blog blog = findOwnedBlog(blogId, currentUserId);
 
-        // Xóa toàn bộ ảnh trên S3 chỉ 1 dòng
+        // Xóa DB
+        blogRepository.delete(blog);
+
+        // Xóa toàn bộ ảnh của blog trên Cloudinary
         cloudinaryStorageService.deleteBlogFolder(blogId.toString());
     }
-    public BlogResponse publishBlog(UUID blogId) {
-        Blog blog = findBlog(blogId);
+    public BlogResponse publishBlog(UUID blogId, String currentUserId) {
+        Blog blog = findOwnedBlog(blogId, currentUserId);
         if (BlogStatus.PUBLISHED.equals(blog.getStatus())) return null;
         blog.setStatus(BlogStatus.PUBLISHED);
         blogRepository.save(blog);

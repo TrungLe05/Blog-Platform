@@ -112,25 +112,30 @@ public class BlogController {
     @PutMapping(value = "/{blogId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<BlogResponse> updateBlog(
             @PathVariable UUID blogId,
-            @ModelAttribute @Valid UpdateBlogRequest request) {
+            @ModelAttribute @Valid UpdateBlogRequest request,
+            @AuthenticationPrincipal User user) {
         return ApiResponse.<BlogResponse>builder()
-                .result(blogService.updateBlog(blogId, request))
+                .result(blogService.updateBlog(blogId, request, getUserId(user)))
                 .build();
     }
 
     // PATCH /{blogId}/publish — đổi status DRAFT → PUBLISHED
     @PatchMapping("/{blogId}/publish")
-    public ApiResponse<BlogResponse> publishBlog(@PathVariable UUID blogId) {
+    public ApiResponse<BlogResponse> publishBlog(
+            @PathVariable UUID blogId,
+            @AuthenticationPrincipal User user) {
         return ApiResponse.<BlogResponse>builder()
-                .result(blogService.publishBlog(blogId))
+                .result(blogService.publishBlog(blogId, getUserId(user)))
                 .build();
     }
 
 
     // ── DELETE ──────────────────────────────────────────────────
     @DeleteMapping("/{blogId}")
-    public ApiResponse<Void> deleteBlog(@PathVariable UUID blogId) {
-        blogService.deleteBlog(blogId);
+    public ApiResponse<Void> deleteBlog(
+            @PathVariable UUID blogId,
+            @AuthenticationPrincipal User user) {
+        blogService.deleteBlog(blogId, getUserId(user));
         return ApiResponse.<Void>builder()
                 .result(null)
                 .message("Delete blog successfully")
