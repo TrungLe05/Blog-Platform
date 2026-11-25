@@ -1,0 +1,47 @@
+stages:
+  - build
+  - deploy
+  - checklog
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+  APP_NAME: "blogai-app"
+
+cache:
+  paths:
+    - .m2/repository
+
+build:
+  stage: build
+  script: mvn clean package -DskipTests -B
+  artifacts:
+    paths:
+      - target/*.jar
+    expire_in: 1 hour
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  tags:
+    - gitlab-runner
+
+deploy:
+  stage: deploy
+  script:
+    - sudo -u blogai docker build -t "blogai:$CI_COMMIT_SHORT_SHA" -t blogai:latest .
+    - sudo -u blogai docker stop "$APP_NAME" || true
+    - sudo -u blogai docker rm "$APP_NAME" || true
+    - sudo -u blogai docker run --name "$APP_NAME" -dp 8088:8080 blogai:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  tags:
+    - gitlab-runner
+
+checklog:
+  stage: checklog
+  script:
+    - sleep 5
+    - sudo -u blogai docker ps --filter "name=$APP_NAME"
+    - sudo -u blogai docker logs --tail 50 "$APP_NAME"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  tags:
+    - gitlab-runner
