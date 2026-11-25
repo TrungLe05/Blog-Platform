@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { SIDE_ITEMS } from "@/features/dashboard/constants/sideNavItems";
-import { ActiveView } from "../../types/dashboard.types";
+import { ActiveView } from "@/features/dashboard/types/dashboard.types";
 
 const VALID_VIEWS: ActiveView[] = ["write", "stats", "profile", "settings"];
 

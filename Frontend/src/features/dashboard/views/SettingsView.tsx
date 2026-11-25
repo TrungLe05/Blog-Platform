@@ -7,11 +7,11 @@ import {
   ShieldCheck,
   ChevronRight,
 } from "lucide-react";
-import PasswordSection from "../components/settings/sections/PasswordSection";
-import NotificationsSection from "../components/settings/sections/NotificationsSection";
-import LanguageSection from "../components/settings/sections/LanguageSection";
-import AppearanceSection from "../components/settings/sections/AppearanceSection";
-import TwoFASection from "../components/settings/sections/TwoFASection";
+import PasswordSection from "@/features/dashboard/components/settings/sections/PasswordSection";
+import NotificationsSection from "@/features/dashboard/components/settings/sections/NotificationsSection";
+import LanguageSection from "@/features/dashboard/components/settings/sections/LanguageSection";
+import AppearanceSection from "@/features/dashboard/components/settings/sections/AppearanceSection";
+import TwoFASection from "@/features/dashboard/components/settings/sections/TwoFASection";
 
 
 type SettingsSection =

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Eye, Clock } from "lucide-react";
 import TagPill from "./TagPill";
-import { BlogResponse } from "../types/blog.types";
+import { BlogResponse } from "@/features/blog/types/blog.types";
 
 const FALLBACK_COVER =
   "https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=600&h=400&fit=crop";
@@ -29,7 +29,7 @@ export default function BlogCard({ blog, onTagClick }: Props) {
             <TagPill
               key={tag}
               tag={tag}
-              onClick={onTagClick ? (e: any) => { e.preventDefault(); onTagClick(tag); } : undefined}
+              onClick={onTagClick ? (e: React.MouseEvent) => { e.preventDefault(); onTagClick(tag); } : undefined}
             />
           ))}
         </div>

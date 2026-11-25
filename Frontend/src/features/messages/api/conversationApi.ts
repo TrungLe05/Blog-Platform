@@ -1,6 +1,6 @@
-import { ApiResponse } from "@/features/auth/types/auth.types";
-import axiosClient from "../../../shared/lib/axiosClient";
-import { ConversationResponse } from "../types/message.types";
+import { ApiResponse } from "@/shared/api/types";
+import axiosClient from "@/shared/api/axiosClient";
+import { ConversationResponse } from "@/features/messages/types/message.types";
 const conversationApi = {
   getAllConversation: () =>
     axiosClient.get<ApiResponse<ConversationResponse[]>>("/conversations"),

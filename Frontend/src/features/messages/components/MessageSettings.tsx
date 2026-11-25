@@ -8,8 +8,8 @@ import {
   Tag,
   X,
 } from "lucide-react";
-import { downloadFile } from "@/utils/downloadFile";
-import { ConversationResponse, MessageResponse } from "../types/message.types";
+import { downloadFile } from "@/shared/lib/downloadFile";
+import { ConversationResponse, MessageResponse } from "@/features/messages/types/message.types";
 import { useNavigate } from "react-router-dom";
 
 interface Props {

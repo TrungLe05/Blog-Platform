@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { authApi } from "@/features/auth/api/authApi";
-import { extractApiError } from "@/utils/apiError";
-import OtpInput from "../components/OtpInput";
+import { extractApiError } from "@/shared/api/apiError";
+import OtpInput from "@/features/dashboard/components/settings/controls/OtpInput";
 
 type TwoFAStep = "idle" | "setup" | "confirm" | "disable_confirm";
 type DisableMode = "otp" | "recovery";

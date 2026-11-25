@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { User, Heart, MessageSquare, AtSign, Newspaper, Megaphone } from "lucide-react";
 import { toast } from "sonner";
-import SaveButton from "../components/SaveButton";
-import BrutalToggle from "../components/BrutalToggle";
+import SaveButton from "@/features/dashboard/components/settings/controls/SaveButton";
+import BrutalToggle from "@/features/dashboard/components/settings/controls/BrutalToggle";
 
 export default function NotificationsSection() {
   const [notifs, setNotifs] = useState({

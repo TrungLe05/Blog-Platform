@@ -1,5 +1,4 @@
 import {
-  ApiResponse,
   AuthResponse,
   ChangePasswordRequest,
   ConfirmTotpRequest,
@@ -10,7 +9,8 @@ import {
   TotpSetupResponse,
   TwoFAConfirmResponse,
 } from "@/features/auth/types/auth.types";
-import axiosClient from "../../../shared/lib/axiosClient";
+import axiosClient from "@/shared/api/axiosClient";
+import { ApiResponse } from "@/shared/api/types";
 import { User } from "@/features/user/types/user.types";
 
 export const authApi = {

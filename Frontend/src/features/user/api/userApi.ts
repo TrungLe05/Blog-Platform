@@ -1,6 +1,7 @@
-import axiosClient from "../../../shared/lib/axiosClient";
-import { ApiResponse, updateUserRequest } from "@/features/auth/types/auth.types";
-import { User } from "../types/user.types";
+import axiosClient from "@/shared/api/axiosClient";
+import { updateUserRequest } from "@/features/auth/types/auth.types";
+import { ApiResponse } from "@/shared/api/types";
+import { User } from "@/features/user/types/user.types";
 
 export interface PagedResponse<T> {
   items: T[];

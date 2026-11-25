@@ -1,6 +1,6 @@
-import axiosClient from "../../../shared/lib/axiosClient";
-import { BlogResponse, CreateBlogRequest, PrePublishReviewResult, TagResponse } from "@/features/blog/types/blog.types";
-import { ApiResponse } from "@/features/auth/types/auth.types";
+import axiosClient from "@/shared/api/axiosClient";
+import { BlogResponse, CreateBlogRequest, TagResponse } from "@/features/blog/types/blog.types";
+import { ApiResponse } from "@/shared/api/types";
 
 const blogApi = {
   getAllBlog: () => axiosClient.get<ApiResponse<BlogResponse[]>>("/blogs"),
@@ -94,11 +94,6 @@ const blogApi = {
       params: { tags, currentBlogId },
       paramsSerializer: { indexes: null },
     }),
-  generateTitles: (content: string) =>
-    axiosClient.post<ApiResponse<string[]>>("/ai/generate-titles", { content }),
-
-  generateSummary: (content: string) =>
-    axiosClient.post<ApiResponse<string>>("/ai/generate-summary", { content }),
   toggleLike: (blogId: string) =>
     axiosClient.post<ApiResponse<BlogResponse>>(`/blogs/${blogId}/like`),
 
@@ -106,26 +101,6 @@ const blogApi = {
     axiosClient.post<ApiResponse<number>>(`/blogs/${blogId}/view`),
   get4BlogViewest: () =>
     axiosClient.get<ApiResponse<BlogResponse[]>>("/blogs/4-viewest"),
-
-  rewriteText: (
-    text: string,
-    instruction: string,
-    fieldType: "title" | "summary" | "content",
-  ) =>
-    axiosClient.post<ApiResponse<string>>("/ai/rewrite", {
-      text,
-      instruction,
-      fieldType,
-    }),
-  reviewPrePublish: (payload: {
-    title: string;
-    summary: string;
-    content: string;
-  }) =>
-    axiosClient.post<ApiResponse<PrePublishReviewResult>>(
-      "/ai/review-prepublish",
-      payload,
-    ),
 };
 
 export default blogApi;

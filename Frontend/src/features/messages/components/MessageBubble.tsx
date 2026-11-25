@@ -1,6 +1,6 @@
 import { CheckCheck, Check, FileIcon, Loader2 } from "lucide-react";
-import { downloadFile } from "@/utils/downloadFile";
-import { MessageResponse } from "../types/message.types";
+import { downloadFile } from "@/shared/lib/downloadFile";
+import { MessageResponse } from "@/features/messages/types/message.types";
 
 function formatTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();

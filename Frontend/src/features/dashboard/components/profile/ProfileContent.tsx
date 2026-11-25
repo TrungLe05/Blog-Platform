@@ -3,17 +3,17 @@ import useAuthStore from "@/features/auth/stores/authStore";
 import { userApi } from "@/features/user/api/userApi";
 import blogApi from "@/features/blog/api/blogApi";
 import { toast } from "sonner";
-import { validationUpdateMe } from "@/utils/userValidation";
-import { extractApiError } from "@/utils/apiError";
+import { validationUpdateMe } from "@/features/user/utils/userValidation";
+import { extractApiError } from "@/shared/api/apiError";
 import followApi from "@/features/user/api/followApi";
 
 import { BlogResponse } from "@/features/blog/types/blog.types";
 import { User } from "@/features/user/types/user.types";
 import LoadingSpinner from "@/shared/components/common/LoadingSpinner";
-import ProfileBanner from "./components/ProfileBanner";
-import BlogPostsList from "./components/BlogPostsList";
-import ProfileSettingsForm from "./components/ProfileSettingsForm";
-import FollowModal from "./components/FollowModal";
+import ProfileBanner from "./ProfileBanner";
+import BlogPostsList from "./BlogPostsList";
+import ProfileSettingsForm from "./ProfileSettingsForm";
+import FollowModal from "./FollowModal";
 
 
 /* ── ProfileContent ────────────────────────────────── */
@@ -106,7 +106,7 @@ export function ProfileContent({ onEditBlog }: ProfileContentProps) {
     try {
       const { data } = await userApi.updateMe({ avatarUrl: file });
       setUser(data.result);
-    } catch (err) {
+    } catch {
       setAvatarPreview(user?.avatarUrl);
     } finally {
       setIsLoading(false);
@@ -125,7 +125,7 @@ export function ProfileContent({ onEditBlog }: ProfileContentProps) {
       );
       setMyDraftBlog((prev) => prev.filter((b) => b.blogId !== deletingBlogId));
       toast.success("Blog deleted successfully");
-    } catch (e) {
+    } catch {
       toast.error("Failed to delete blog");
     } finally {
       setDeletingBlogId(null);

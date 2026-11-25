@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Eye, Heart } from "lucide-react";
 import TagPill from "./TagPill";
-import { BlogResponse } from "../types/blog.types";
+import { BlogResponse } from "@/features/blog/types/blog.types";
 
 const FALLBACK =
   "https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=200&h=200&fit=crop";

@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import ProfileContent from "../components/profile/ProfileContent";
+import ProfileContent from "@/features/dashboard/components/profile/ProfileContent";
 
 export function ProfileView() {
   const [, setSearchParams] = useSearchParams();

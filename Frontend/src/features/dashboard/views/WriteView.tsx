@@ -3,16 +3,16 @@ import { useSearchParams } from "react-router-dom";
 import { Save, Eye, Tag, PenLine, Upload, X, FilePlus2 } from "lucide-react";
 import { toast } from "sonner";
 import blogApi from "@/features/blog/api/blogApi";
-import { RichEditor } from "@/features/dashboard/components/editor/RichEditor";
-import { AIEditableField } from "@/features/dashboard/components/editor/AIEditableField";
-import { AIPrePublishReviewPanel } from "@/features/dashboard/components/editor/AIPrePublishReviewPanel";
-import { usePrePublishReview } from "@/features/dashboard/hooks/usePrePublishReview";
-import { extractApiError } from "@/utils/apiError";
-import { validateCreateBlog, validateUpdateBlog } from "@/utils/blogValidation";
+import { RichEditor } from "@/features/editor/components/RichEditor";
+import { AIEditableField } from "@/features/editor/components/AIEditableField";
+import { AIPrePublishReviewPanel } from "@/features/editor/components/AIPrePublishReviewPanel";
+import { usePrePublishReview } from "@/features/editor/hooks/usePrePublishReview";
+import { extractApiError } from "@/shared/api/apiError";
+import { validateCreateBlog, validateUpdateBlog } from "@/features/blog/utils/blogValidation";
 import {
   FULL_AI_ACTIONS,
   TITLE_AI_ACTIONS,
-} from "@/shared/constants/aiActions";
+} from "@/features/editor/constants/aiActions";
 import { TagResponse } from "@/features/blog/types/blog.types";
 
 const emptyState = { title: "", summary: "", content: "", coverImageUrl: "" };

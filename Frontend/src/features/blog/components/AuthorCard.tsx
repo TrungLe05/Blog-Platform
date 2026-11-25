@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { User } from "lucide-react";
-import { BlogResponse } from "../types/blog.types";
+import { BlogResponse } from "@/features/blog/types/blog.types";
 
 interface Props {
   blogDetail: BlogResponse;

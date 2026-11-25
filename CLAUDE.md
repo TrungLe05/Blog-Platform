@@ -1,0 +1,108 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Repository layout
+
+BlogAI is a blogging platform for IT writers: they write posts with an AI writing assistant, publish them, follow each other, and chat in real time. The repo merges two formerly separate repos, and each half still builds and deploys on its own:
+
+- `Backend/`: Spring Boot 4.0.3 / Java 21 REST + STOMP WebSocket API, PostgreSQL 16, Flyway. Package root `com.example.blogai`.
+- `Frontend/`: React 19 + TypeScript + Vite 8 SPA, Tailwind v4, shadcn (base-nova style), Zustand, TipTap editor.
+- `Frontend/skills/` holds third-party Stitch/agent design skills (markdown + example scripts). It is **not** application code; ignore it when reasoning about the app.
+- `Backend/PROJECT_CONTEXT.md` is a long Vietnamese onboarding doc with the full endpoint table, entity list and env-var list. It is useful but partly stale (it predates `/ai/rewrite` and `/ai/review-prepublish`, and it claims errors use `ErrorCode.httpStatus`, which they don't). Trust the code over it.
+- `graphify-out/` (if present, git-ignored) is a generated knowledge graph. It was built **before** the 2026-11-25 package restructure, so rebuild it (`/graphify . --update`) before trusting its paths.
+- `docs/audit-2026-11-25.md` lists verified bugs (IDs H-*, M-*) and the planned fix order. Check it before touching auth, blog ownership, or chat.
+- `docker-compose.yml` (Postgres + pgAdmin) and `.env` live at the **repo root**. `.env.example` lists the variables.
+
+## Commands
+
+### Backend (run from `Backend/`; start the DB from the repo root)
+```bash
+docker compose up -d db                # (repo root) Postgres :5432 admin/admin db BlogAI; add pgadmin for :8080
+./mvnw spring-boot:run                 # dev profile, http://localhost:8081/api/v1, Swagger at /api/v1/swagger-ui
+./mvnw clean package -DskipTests       # what the Dockerfile runs
+./mvnw test -DargLine="-Duser.timezone=UTC"   # only test is contextLoads (needs DB + env vars)
+./mvnw test -Dtest=BlogAiApplicationTests#contextLoads -DargLine="-Duser.timezone=UTC"
+```
+Tests need `-Duser.timezone=UTC` on machines set to `Asia/Saigon`: Postgres 16 rejects that zone name, and tests don't go through `main()`, which is where the app sets UTC. The context starts with dummy values for all env vars; Cloudinary only logs a failed ping.
+
+Spring does not read `.env` by itself. The IntelliJ run config (`Backend/.run/BlogAIApplication.run.xml`) loads `$PROJECT_DIR$/.env` through the EnvFile option. From a shell, export the variables first: `JWT_SECRET`, `OPENROUTER_API_KEY`, `CLOUDINARY_CLOUD_NAME`/`_API_KEY`/`_API_SECRET`, `GOOGLE_CLIENT_ID`/`_SECRET`, `GITHUB_CLIENT_ID_DEV`/`GITHUB_CLIENT_SECRET_DEV`, and optionally `FRONTEND_URL` (default `http://localhost:5173`).
+
+### Frontend (run from `Frontend/`)
+```bash
+npm install
+npm run dev        # Vite on :5173
+npm run build      # tsc -b && vite build (type errors fail the build; strict + noUnusedLocals/Parameters)
+npm run lint       # eslint flat config
+```
+There is no frontend test runner. `npm run lint` must report 0 errors (CI gate); warnings are tolerated. `Frontend/.env` must define `VITE_API_BASE_URL` including the context path, e.g. `http://localhost:8081/api/v1`. Axios, SockJS (`/ws`) and the OAuth2 redirects (`/oauth2/authorization/{google|github}`) are all built from it.
+
+### CI
+`.github/workflows/ci.yml` runs on PRs into `develop` and does real work only when the source branch is `feature/*`. It has two jobs:
+- `backend`: `./mvnw verify` against a Postgres service, with placeholder env values. `OPENROUTER_API_KEY` must be at least 10 characters, otherwise `AIProviderService.init()` crashes.
+- `frontend`: `npm ci`, `npm run lint`, `npm run build`.
+
+The aggregate `CI passed` job is the check to require in branch protection; it also fails for non-`feature/*` sources. ESLint must stay at 0 errors; warnings are allowed. `Frontend/skills/` is excluded from lint.
+
+### Deployment
+- Backend: there is no CI. The GitLab pipeline was removed, and the repo now lives on GitHub. `Backend/Dockerfile` (multi-stage, `prod` profile) and `Procfile` target PaaS hosts that inject `$PORT`.
+- Frontend: Vercel (`vercel.json` rewrites all paths to `index.html`).
+
+## Backend architecture
+
+Code is organized by feature under `com.example.blogai`. Business modules are `auth`, `twofactor`, `user`, `blog`, `tag`, `follow`, `chat` and `ai`. In each module, the controller, service, Spring Data repository and MapStruct mapper (`componentModel = "spring"`) sit at the package root; JPA entities and their enums go in `entity/`, and request/response DTOs and WebSocket payloads in `dto/`. Cross-cutting packages:
+- `common.{exception,response,validation,config}`: `AppException`/`ErrorCode`/`GlobalExceptionHandler`, `ApiResponse`/`PagedResponse`, `@ValidImage`, Swagger.
+- `security` (`SecurityConfig`, `CorsConfig`), `security.jwt` (filter, `JwtService`, token blacklist), `security.oauth2`.
+- `storage` (Cloudinary) and `realtime` (STOMP config and interceptor, `WebSocketService`, `NotificationPayload`).
+
+New features get their own package with the same layout. Package names are all lowercase. Modules may use each other's repositories and entities (e.g. `blog` uses `user.UserRepository`).
+
+Conventions you'll see everywhere:
+- Classes use `@RequiredArgsConstructor` + `@FieldDefaults(level = PRIVATE, makeFinal = true)`. Fields injected with `@Value` need `@NonFinal`.
+- Controllers return `ApiResponse.<T>builder().result(...).build()` (`{code, message, result}`). Mappings omit `/api/v1`, which is `server.servlet.context-path`.
+- The current user comes from `@AuthenticationPrincipal User user`. `User` implements `UserDetails`, and `getUsername()` returns the UUID string, not the email.
+- Errors: `throw new AppException(ErrorCode.X)`. `GlobalExceptionHandler` always answers **HTTP 400** with the error's numeric code; it ignores `ErrorCode.httpStatus`. Bean-validation messages must be `ErrorCode` enum names, because the handler calls `ErrorCode.valueOf(defaultMessage)`.
+- Schema changes go in a new `src/main/resources/db/migration/V{n+1}__*.sql`. Dev runs Hibernate `ddl-auto: validate`, so entities must match the migrations. Prod uses `update` with `validate-on-migrate: false`.
+- Both Jackson 2 (`com.fasterxml`) and Jackson 3 (`tools.jackson`, used in `AIProviderService`) are on the classpath. Check which one a file imports before editing.
+- The project is pure Java; the unused Kotlin plugin and dependencies were removed. Lombok must stay ahead of MapStruct in `annotationProcessorPaths`, and both paths carry explicit versions.
+
+### Auth
+- Tokens are HS256 JWTs minted by `JwtService` with Nimbus. A `tokenType` claim (`ACCESS` | `REFRESH` | `TEMP_2FA`) separates them, and every verify also checks the `invalidated_tokens` blacklist (filled on logout).
+- `JwtAuthFilter` (placed before `UsernamePasswordAuthenticationFilter`) accepts only `ACCESS` tokens, loads the `User` and sets it as principal. The `oauth2ResourceServer` config is commented out. `PUBLIC_ENDPOINTS` lives in `SecurityConfig`.
+- Local login with 2FA enabled returns a `tempToken`. The client then calls `/auth/login/verify-otp` (TOTP through `TotpService`; `RecoveryCodeService` handles recovery codes).
+- OAuth2 (Google/GitHub): `CustomOAuth2UserService` upserts the user. `OAuth2AuthenticationSuccessHandler` stores the tokens in the in-memory, single-use, 30s `OAuthExchangeStore` and redirects to `{FRONTEND_URL}/oauth2/callback?code=…`. The frontend exchanges the code at `POST /auth/oauth2/exchange`, which returns the access token in the body and sets the refresh token as an httpOnly `SameSite=None` cookie.
+- `POST /auth/refresh-token` reads the refresh token **only from that cookie**. Local login (`LoginPage`, `TwoFactorPage`) still puts `refreshToken` in localStorage, and the axios interceptor no longer sends it. This migration is half done: keep it in mind when touching the auth flow.
+
+### AI assistant
+`AIController` (`/ai/*`) → `AIService` (prompt construction) → `AIProviderService` (a single OkHttp call to OpenRouter `chat/completions`, model `deepseek/deepseek-v4-flash`, key `openrouter.api.key`).
+- `generate-titles` and `review-prepublish` expect strict JSON back from the model and parse it with Jackson. A model reply that isn't pure JSON surfaces as `UNCATEGORIZED_EXCEPTION`.
+- `rewrite` switches on `instruction` (`improve|shorten|expand|grammar|tone:formal|tone:casual|tone:professional`) and appends a length limit per `fieldType` (`title|summary|content`). The frontend list of allowed actions is `Frontend/src/shared/constants/aiActions.ts`; keep the two sides in sync.
+- `review-prepublish` scores readability, SEO, engagement and summary quality (0–100 plus one suggestion each) into `AIPrePublishReviewResponse`.
+- Request DTOs remove TipTap HTML (`getCleanContent()`), and inputs are truncated (2000–4000 chars) before they go into a prompt.
+
+### Blogs and media
+- Create and update endpoints take `multipart/form-data`. The cover file goes in the field named `coverImageUrl`, and tags are repeated `tags` fields.
+- `HtmlImageProcessor` (Jsoup) finds base64 `<img>` tags in the content, uploads them to Cloudinary under `blogs/{blogId}/images` and rewrites their `src`. `CloudinaryStorageService` owns the folder layout (`avatars/{userId}`, `blogs/{blogId}/cover`, `chat_files/{conversationId}`) and deletes a blog's folder together with the blog.
+- Views are deduplicated per user (`BlogView`), likes toggle (`BlogLike`), and tags join through `BlogTag` with composite keys.
+
+### Realtime (STOMP over SockJS at `/ws`)
+- `WebSocketAuthInterceptor` checks the `Authorization: Bearer` header of the STOMP CONNECT frame (ACCESS tokens only) and sets the principal. User destinations are keyed by user UUID.
+- Server pushes go through `WebSocketService.sendToUser(userId, dest, payload)` to two queues:
+  - `/queue/messages` carries `ChatMessagePayload` with type `NEW_MESSAGE | TYPING | STOP_TYPING | READ`.
+  - `/queue/notifications` carries `NotificationPayload` with type `FOLLOW | CHAT_UNLOCKED | CHAT_SETUP_FAILED | NEW_MESSAGE`.
+- Sending a message is plain HTTP (`POST /messages/{conversationId}`). `MessageService` saves it, then pushes to the receiver. Only typing indicators come in over STOMP (`/app/typing` → `TypingController`).
+- Chat needs a **mutual follow**. When `FollowService.follow` detects one, it registers an `afterCommit` hook that calls `AsyncConversationService.createConversationAndNotify` (`@Async`; `@EnableAsync` is set on the application class). That method creates the conversation and sends `CHAT_UNLOCKED` to both users.
+- Message history uses cursor pagination (`?limit=&before=`). Chat uploads go to Cloudinary, and `/messages/download` only proxies URLs on the allowed Cloudinary domain.
+
+## Frontend architecture
+
+- Layers, each importing only from the layers after it: `src/app` (App, router, `routes/ProtectedRoute`, `layouts/{Layout,Header,Footer}`) → `src/pages` (route components) → `src/features/*` → `src/shared`.
+  - Features: `auth`, `blog` (reading/explore), `editor` (RichEditor, AI toolbar, pre-publish review, `api/aiApi.ts`, `constants/aiActions.ts`), `dashboard` (layout, `components/{profile,settings/{controls,sections},stats}`, `views/`), `messages`, `notifications`, `user`. Each feature has `api/ components/ hooks/ stores/ types/ utils/` as needed.
+  - `shared`: `api/` (axiosClient, apiError, `types.ts` with `ApiResponse`), `realtime/websocketStore.ts`, `components/{ui,common}`, `hooks/`, `lib/`.
+  - The one allowed `shared` → `features` import is axiosClient reading the token from `features/auth/stores/authStore`. Don't add more; a widget that needs feature state belongs in that feature.
+  - Use the `@/` alias (→ `src`) for every non-sibling import. shadcn's `components.json` points at `@/shared/components/ui`.
+- Routing is in `src/app/router.tsx`. `/dashboard`, `/messages` and `/user/:userId` sit behind `ProtectedRoute`, which waits for Zustand persist hydration and opens the WebSocket connection once an access token and user exist.
+- HTTP goes through `src/shared/api/axiosClient.ts` (`withCredentials: true`). It adds the bearer token except on `NO_AUTH_HEADER_PATHS`. On a 401 it queues concurrent requests, calls `/auth/refresh-token` (reading `data.result.token`), and on failure logs out and redirects to `/login`. Every API module returns `ApiResponse<T>`, so the payload is in `res.data.result`.
+- State: `authStore` (persisted to localStorage as `auth-storage`: accessToken, tempToken, user) and `shared/realtime/websocketStore` (a module-level STOMP `Client` singleton, the notification list with merged NEW_MESSAGE counts, and `chatMessageQueue`). `useChatSocket` drains `chatMessageQueue` one payload at a time and routes each one to the open conversation.
+- The dashboard is one page whose views switch on `?view=write|stats|profile|settings`; editing uses `?editId=<blogId>`. `WriteView` owns the editor state. `useAIToolbar` drives the floating AI toolbar in two modes: `tiptap`, which replaces a ProseMirror range, and `plain` for controlled inputs/textareas, where it computes the new string and calls `onChange` instead of mutating the DOM. `usePrePublishReview` with `AIPrePublishReviewPanel` shows the AI score before publishing.
+- Styling: Tailwind v4 through `@tailwindcss/vite`, class-based dark mode (`@custom-variant dark`), and a neo-brutalist look (hard borders, `Brutal*` components). Toasts use `sonner`.

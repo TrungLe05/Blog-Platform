@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import blogApi from "@/features/blog/api/blogApi";
 import tagApi from "@/features/blog/api/tagApi";
 
-import { extractApiError } from "@/utils/apiError";
-import { BlogResponse, TagResponse, TagStatsResponse } from "../types/blog.types";
+import { extractApiError } from "@/shared/api/apiError";
+import { BlogResponse, TagResponse, TagStatsResponse } from "@/features/blog/types/blog.types";
 
 const SORTS = ["Latest", "Most Viewed"] as const;
 const PAGE_SIZE = 9;

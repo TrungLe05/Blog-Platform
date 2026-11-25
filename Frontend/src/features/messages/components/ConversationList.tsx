@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import ConversationItem from "./ConversationItem";
-import { ConversationResponse } from "../types/message.types";
+import { ConversationResponse } from "@/features/messages/types/message.types";
 
 interface Props {
   conversations: ConversationResponse[];

@@ -1,4 +1,4 @@
-import ProtectedRoute from "@/shared/components/common/ProtectedRoute";
+import ProtectedRoute from "@/app/routes/ProtectedRoute";
 import BlogDetailPage from "@/pages/BlogDetailPage";
 import DashboardPage from "@/pages/DashboardPage";
 import ExplorePage from "@/pages/ExplorePage";
@@ -10,7 +10,7 @@ import RegisterPage from "@/pages/RegisterPage";
 import TwoFactorPage from "@/pages/TwoFactorPage";
 import UserDetailPage from "@/pages/UserDetailPage";
 import { Route, Routes } from "react-router-dom";
-import Layout from "@/shared/components/layout/Layout";
+import Layout from "@/app/layouts/Layout";
 
 export default function Router() {
   return (

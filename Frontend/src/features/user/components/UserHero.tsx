@@ -2,7 +2,7 @@ import { Users, Loader2, FileText, Eye, Heart } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import StatChip from "./StatChip";
-import { User } from "../types/user.types";
+import { User } from "@/features/user/types/user.types";
 import { BlogResponse } from "@/features/blog/types/blog.types";
 
 function formatNum(n: number): string {

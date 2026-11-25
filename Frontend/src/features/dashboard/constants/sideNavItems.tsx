@@ -5,7 +5,7 @@ import {
   UserCircle,
   Settings,
 } from "lucide-react";
-import { SideNavItem } from "../types/dashboard.types";
+import { SideNavItem } from "@/features/dashboard/types/dashboard.types";
 
 export const SIDE_ITEMS: SideNavItem[] = [
   { icon: <LayoutDashboard size={18} />, label: "Home", href: "/" },

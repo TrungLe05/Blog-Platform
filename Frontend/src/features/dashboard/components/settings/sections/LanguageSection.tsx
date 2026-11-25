@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
-import SaveButton from "../components/SaveButton";
+import SaveButton from "@/features/dashboard/components/settings/controls/SaveButton";
 
 type Language = "en" | "vi";
 

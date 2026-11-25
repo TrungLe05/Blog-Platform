@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import conversationApi from "@/features/messages/api/conversationApi";
 import { toast } from "sonner";
-import { extractApiError } from "@/utils/apiError";
-import { ChatMessagePayload } from "@/features/messages/stores/websocketStore";
-import { ConversationResponse } from "../types/message.types";
+import { extractApiError } from "@/shared/api/apiError";
+import { ChatMessagePayload } from "@/shared/realtime/websocketStore";
+import { ConversationResponse } from "@/features/messages/types/message.types";
 
 export function useConversations() {
   const [conversations, setConversations] = useState<ConversationResponse[]>(

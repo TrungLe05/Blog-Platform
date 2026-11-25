@@ -1,8 +1,8 @@
 import { useState, useRef, useCallback } from "react";
 import messageApi from "@/features/messages/api/messageApi";
 import { toast } from "sonner";
-import { extractApiError } from "@/utils/apiError";
-import { MessageResponse } from "../types/message.types";
+import { extractApiError } from "@/shared/api/apiError";
+import { MessageResponse } from "@/features/messages/types/message.types";
 
 const PAGE_SIZE = 20;
 

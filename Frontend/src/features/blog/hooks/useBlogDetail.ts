@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import blogApi from "@/features/blog/api/blogApi";
 import followApi from "@/features/user/api/followApi";
 import useAuthStore from "@/features/auth/stores/authStore";
-import { extractApiError } from "@/utils/apiError";
-import { BlogResponse } from "../types/blog.types";
+import { extractApiError } from "@/shared/api/apiError";
+import { BlogResponse } from "@/features/blog/types/blog.types";
 
 export function useBlogDetail(blogId: string | undefined) {
   const navigate = useNavigate();

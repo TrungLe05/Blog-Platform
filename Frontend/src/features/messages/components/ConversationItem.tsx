@@ -1,4 +1,4 @@
-import { ConversationResponse } from "../types/message.types";
+import { ConversationResponse } from "@/features/messages/types/message.types";
 
 function formatTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();

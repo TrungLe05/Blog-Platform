@@ -4,7 +4,7 @@ import {  MessageCircle } from "lucide-react";
 import useAuthStore from "@/features/auth/stores/authStore";
 import { toast } from "sonner";
 import LoadingSpinner from "@/shared/components/common/LoadingSpinner";
-import useWebSocketStore from "@/features/messages/stores/websocketStore";
+import useWebSocketStore from "@/shared/realtime/websocketStore";
 import messageApi from "@/features/messages/api/messageApi";
 
 import { useConversations } from "@/features/messages/hooks/useConversations";

@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // skills/ holds third-party agent design skills, not application code
+  globalIgnores(['dist', 'skills']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -19,5 +20,10 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+  },
+  {
+    // shadcn primitives export variant helpers (e.g. buttonVariants) next to the component
+    files: ['src/shared/components/ui/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
 ])

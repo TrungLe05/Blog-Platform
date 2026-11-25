@@ -1,7 +1,7 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
-import { NotificationBell } from "@/shared/components/common/NotificationBell";
-import { AvatarDropdown } from "@/shared/components/common/AvatarDropdown";
+import { NotificationBell } from "@/features/notifications/components/NotificationBell";
+import { AvatarDropdown } from "@/features/auth/components/AvatarDropdown";
 import { WriteView } from "@/features/dashboard/views/WriteView";
 import { ProfileView } from "@/features/dashboard/views/ProfileView";
 import { DashboardSidebar } from "@/features/dashboard/components/layout/DashboardSidebar";
@@ -11,7 +11,6 @@ import SettingsView from "@/features/dashboard/views/SettingsView";
 import Enable2FADialog from "@/features/auth/components/TwoFAPromptDialog";
 import StatsView from "@/features/dashboard/views/StatsView";
 
-export { initTheme } from "@/features/dashboard/utils/theme";
 
 const VALID_VIEWS: ActiveView[] = ["write", "stats", "profile", "settings"];
 

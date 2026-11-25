@@ -1,6 +1,6 @@
-import { ApiResponse } from "@/features/auth/types/auth.types";
-import axiosClient from "../../../shared/lib/axiosClient";
-import { User } from "../types/user.types";
+import { ApiResponse } from "@/shared/api/types";
+import axiosClient from "@/shared/api/axiosClient";
+import { User } from "@/features/user/types/user.types";
 
 const followApi = {
   follow: (id: string) => axiosClient.post(`/follows/${id}`),

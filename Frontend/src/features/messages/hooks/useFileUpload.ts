@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { toast } from "sonner";
-import { PendingFile } from "../types/message.types";
+import { PendingFile } from "@/features/messages/types/message.types";
 
 export function useFileUpload() {
   const [pendingFile, setPendingFile] = useState<PendingFile | null>(null);

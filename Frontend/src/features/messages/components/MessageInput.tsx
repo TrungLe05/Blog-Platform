@@ -1,5 +1,5 @@
 import { Send, Paperclip, X, FileIcon, Loader2 } from "lucide-react";
-import { PendingFile } from "../types/message.types";
+import { PendingFile } from "@/features/messages/types/message.types";
 
 interface Props {
   inputText: string;

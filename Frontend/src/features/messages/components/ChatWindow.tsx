@@ -8,7 +8,7 @@ import {
   ConversationResponse,
   MessageResponse,
   PendingFile,
-} from "../types/message.types";
+} from "@/features/messages/types/message.types";
 
 interface Props {
   conv: ConversationResponse;

@@ -1,6 +1,6 @@
-import { ApiResponse } from "@/features/auth/types/auth.types";
-import axiosClient from "../../../shared/lib/axiosClient";
-import { FileUploadResponse, MessageResponse } from "../types/message.types";
+import { ApiResponse } from "@/shared/api/types";
+import axiosClient from "@/shared/api/axiosClient";
+import { FileUploadResponse, MessageResponse } from "@/features/messages/types/message.types";
 
 
 const messageApi = {

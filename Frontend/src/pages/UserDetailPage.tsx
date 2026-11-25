@@ -5,7 +5,7 @@ import { useUserDetail } from "@/features/user/hooks/useUserDetail";
 import UserHero from "@/features/user/components/UserHero";
 import SummaryPill from "@/features/user/components/SummaryPill";
 import UserBlogGrid from "@/features/user/components/UserBlogGrid";
-import Header from "@/shared/components/layout/Header";
+import Header from "@/app/layouts/Header";
 
 function formatNum(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);

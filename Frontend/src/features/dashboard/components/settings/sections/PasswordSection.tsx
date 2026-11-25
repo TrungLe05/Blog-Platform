@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { authApi } from "@/features/auth/api/authApi";
-import { extractApiError } from "@/utils/apiError";
-import FieldLabel from "../components/FieldLabel";
-import BrutalInput from "../components/BrutalInput";
-import SaveButton from "../components/SaveButton";
+import { extractApiError } from "@/shared/api/apiError";
+import FieldLabel from "@/features/dashboard/components/settings/controls/FieldLabel";
+import BrutalInput from "@/features/dashboard/components/settings/controls/BrutalInput";
+import SaveButton from "@/features/dashboard/components/settings/controls/SaveButton";
 
 export default function PasswordSection() {
   const [current, setCurrent] = useState("");

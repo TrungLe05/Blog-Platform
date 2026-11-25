@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from "react";
 import { X, ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { downloadFile } from "@/utils/downloadFile";
+import { downloadFile } from "@/shared/lib/downloadFile";
 
 interface LightboxImage {
   url: string;

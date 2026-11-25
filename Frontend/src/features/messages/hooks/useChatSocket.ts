@@ -1,14 +1,14 @@
 import { useEffect, useRef } from "react";
 import messageApi from "@/features/messages/api/messageApi";
-import useWebSocketStore from "@/features/messages/stores/websocketStore";
-import { ConversationResponse, MessageResponse } from "../types/message.types";
+import useWebSocketStore, { type ChatMessagePayload } from "@/shared/realtime/websocketStore";
+import { ConversationResponse, MessageResponse } from "@/features/messages/types/message.types";
 
 interface Props {
   selectedConvRef: React.MutableRefObject<ConversationResponse | null>;
   appendMessage: (msg: MessageResponse) => void;
   markAllAsRead: (userId: string) => void;
   updateConversationFromPayload: (
-    payload: any,
+    payload: ChatMessagePayload,
     currentConvId: string | null,
   ) => void;
   setIsOtherTyping: (v: boolean) => void;

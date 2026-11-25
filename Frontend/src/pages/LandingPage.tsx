@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import blogApi from "@/features/blog/api/blogApi";
-import { extractApiError } from "@/utils/apiError";
+import { extractApiError } from "@/shared/api/apiError";
 import { toast } from "sonner";
 import tagApi from "@/features/blog/api/tagApi";
 import LoadingSpinner from "@/shared/components/common/LoadingSpinner";

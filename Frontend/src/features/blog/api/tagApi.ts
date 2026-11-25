@@ -1,6 +1,6 @@
-import { ApiResponse } from "@/features/auth/types/auth.types";
-import axiosClient from "../../../shared/lib/axiosClient";
-import { TagStatsResponse } from "../types/blog.types";
+import { ApiResponse } from "@/shared/api/types";
+import axiosClient from "@/shared/api/axiosClient";
+import { TagStatsResponse } from "@/features/blog/types/blog.types";
 const tagApi = {
   getTopTagsByViews: (limit = 10) =>
     axiosClient.get<ApiResponse<TagStatsResponse[]>>("/tags/top-views", {

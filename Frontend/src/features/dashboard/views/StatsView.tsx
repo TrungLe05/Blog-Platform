@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Eye, Heart, Users, FileText, BarChart2 } from "lucide-react";
-import StatCard from "../components/stats/components/StatCard";
-import ActivityFeed from "../components/stats/components/ActivityFeed";
-import TopPostsTable from "../components/stats/components/TopPostsTable";
-import BrutalBarChart from "../components/stats/components/BrutalBarChart";
-import TrafficSources from "../components/stats/components/TrafficSources";
-import TopCategories from "../components/stats/components/TopCategories";
+import StatCard from "@/features/dashboard/components/stats/StatCard";
+import ActivityFeed from "@/features/dashboard/components/stats/ActivityFeed";
+import TopPostsTable from "@/features/dashboard/components/stats/TopPostsTable";
+import BrutalBarChart from "@/features/dashboard/components/stats/BrutalBarChart";
+import TrafficSources from "@/features/dashboard/components/stats/TrafficSources";
+import TopCategories from "@/features/dashboard/components/stats/TopCategories";
 
 
 

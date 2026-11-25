@@ -1,6 +1,6 @@
 interface Props {
   tag: string;
-  onClick?: (e: any) => void;
+  onClick?: (e: React.MouseEvent) => void;
   size?: "sm" | "md";
 }
 
