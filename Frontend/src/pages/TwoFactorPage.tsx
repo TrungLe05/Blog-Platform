@@ -38,9 +38,8 @@ const TwoFactorPage: React.FC = () => {
       try {
         // const tempToken = localStorage.getItem("temp-token") ?? "";
         const res = await authApi.verifyLoginOtp({ otpCode: code, tempToken });
-        const { token, refreshToken } = res.data.result;
+        const { token } = res.data.result;
 
-        localStorage.setItem("refreshToken", refreshToken);
         setAuth(token, "", null);
 
         const { data } = await userApi.getMe();

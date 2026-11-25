@@ -81,7 +81,9 @@ Conventions you'll see everywhere:
 - `JwtAuthFilter` (placed before `UsernamePasswordAuthenticationFilter`) accepts only `ACCESS` tokens, loads the `User` and sets it as principal. The `oauth2ResourceServer` config is commented out. `PUBLIC_ENDPOINTS` lives in `SecurityConfig`.
 - Local login with 2FA enabled returns a `tempToken`. The client then calls `/auth/login/verify-otp` (TOTP through `TotpService`; `RecoveryCodeService` handles recovery codes).
 - OAuth2 (Google/GitHub): `CustomOAuth2UserService` upserts the user. `OAuth2AuthenticationSuccessHandler` stores the tokens in the in-memory, single-use, 30s `OAuthExchangeStore` and redirects to `{FRONTEND_URL}/oauth2/callback?code=…`. The frontend exchanges the code at `POST /auth/oauth2/exchange`, which returns the access token in the body and sets the refresh token as an httpOnly `SameSite=None` cookie.
-- `POST /auth/refresh-token` reads the refresh token **only from that cookie**. Local login (`LoginPage`, `TwoFactorPage`) still puts `refreshToken` in localStorage, and the axios interceptor no longer sends it. This migration is half done: keep it in mind when touching the auth flow.
+- The refresh token never appears in a response body. Every login path (login, verify-otp, OAuth2 exchange, refresh) writes it to the httpOnly cookie through `auth.RefreshTokenCookie`, and `POST /auth/refresh-token` rotates it. `POST /auth/logout` is public and never fails: it blacklists whichever access/refresh tokens it receives and clears the cookie.
+- Unauthenticated API calls get JSON `401` (code 1002) from the entry point in `SecurityConfig`, not a 302 to the OAuth login page; the axios interceptor relies on that 401 to refresh. `PUBLIC_ENDPOINTS` lists each public `/auth/...` path explicitly.
+- Frontend `authStore.logout()` also disconnects the STOMP client. `AuthSessionFlowTest` covers this whole flow against the real filter chain.
 
 ### AI assistant
 `AIController` (`/ai/*`) → `AIService` (prompt construction) → `AIProviderService` (a single OkHttp call to OpenRouter `chat/completions`, model `deepseek/deepseek-v4-flash`, key `openrouter.api.key`).

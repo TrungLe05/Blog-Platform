@@ -35,10 +35,10 @@ export function AvatarDropdown({ onSettingsClick }: AvatarDropdownProps) {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Revoke the tokens and clear the refresh cookie server-side; log out locally regardless
+    await authApi.logout().catch(() => undefined);
     logout();
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("temp-token");
     navigate("/login");
   };
 

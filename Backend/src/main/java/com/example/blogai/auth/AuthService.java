@@ -26,7 +26,6 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import java.time.Instant;
 import java.util.UUID;
 
 @Service
@@ -121,16 +120,34 @@ public class AuthService {
     }
 
 
-    public void logout(HttpServletRequest request){
-        JWTClaimsSet claims = jwtService.extractClaimsFromRequest(request);
+    /**
+     * Revokes the access token from the Authorization header and the refresh token from the
+     * cookie, whichever are present and still valid. Never fails, so the client can always
+     * finish logging out (e.g. when the access token has already expired).
+     */
+    public void logout(HttpServletRequest request, String refreshToken){
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            revokeQuietly(authHeader.substring(7));
+        }
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            revokeQuietly(refreshToken);
+        }
+    }
 
-
-        invalidatedTokenRepository.save(
-                InvalidatedToken.builder()
-                        .id(claims.getJWTID())
-                        .expiryTime(Instant.parse(claims.getExpirationTime().toString()))
-                        .build()
-        );
+    private void revokeQuietly(String token) {
+        try {
+            JWTClaimsSet claims = jwtService.verifyToken(token);
+            invalidatedTokenRepository.save(
+                    InvalidatedToken.builder()
+                            .id(claims.getJWTID())
+                            .expiryTime(claims.getExpirationTime().toInstant())
+                            .build()
+            );
+        } catch (AppException e) {
+            // already expired, revoked or malformed: nothing left to revoke
+            log.debug("Skip revoking token on logout: {}", e.getErrorCode());
+        }
     }
 
     public AuthResponse refreshToken(String refreshToken){
