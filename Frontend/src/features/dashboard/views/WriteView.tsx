@@ -14,6 +14,7 @@ import {
   TITLE_AI_ACTIONS,
 } from "@/features/editor/constants/aiActions";
 import { TagResponse } from "@/features/blog/types/blog.types";
+import { sanitizeHtml } from "@/shared/lib/sanitizeHtml";
 
 const emptyState = { title: "", summary: "", content: "", coverImageUrl: "" };
 
@@ -482,7 +483,7 @@ export function WriteView() {
               {content ? (
                 <div
                   className="prose-content dark:prose-invert"
-                  dangerouslySetInnerHTML={{ __html: content }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
                 />
               ) : (
                 <p className="text-[#8f6f6c] dark:text-slate-400">
