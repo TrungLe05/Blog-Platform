@@ -42,7 +42,8 @@ export interface AuthResponse {
 
 export interface LoginResponse {
   token: string;
-  refreshToken: string;
+  /** No longer sent: the refresh token lives in an httpOnly cookie. */
+  refreshToken?: string;
   require2FA: boolean;
   tempToken: string;
 }

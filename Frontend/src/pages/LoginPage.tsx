@@ -27,7 +27,6 @@ function LoginPage() {
         return;
       }
 
-      localStorage.setItem("refreshToken", res.data.result.refreshToken);
       setAuth(res.data.result.token, "", null);
 
       const { data } = await userApi.getMe();

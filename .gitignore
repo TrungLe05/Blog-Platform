@@ -16,6 +16,10 @@ Backend/src/main/resources/application-local.*
 *.iws
 .idea/workspace.xml
 .idea/shelf/
+# machine-specific IntelliJ files (regenerated on Maven import)
+.idea/compiler.xml
+.idea/encodings.xml
+.idea/jarRepositories.xml
 .vscode/*
 !.vscode/extensions.json
 .DS_Store
