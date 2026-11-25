@@ -2,6 +2,16 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Git workflow rules (mandatory)
+
+- **Never run `git commit`, `git push`, or open/merge PRs.** The owner does all of that. When a task is done, print:
+  - the `git add …` commands, split into one group per logical commit when the task touches several areas;
+  - a Conventional Commits message for each group (`fix(blog): …`, `feat(auth): …`);
+  - a short PR title and a 1–3 line PR description.
+- Each task, e.g. one audit item from `docs/audit-2026-11-25.md`, gets its own branch, `feature/<short-name>`, cut from an up-to-date `develop`. CI only accepts PRs into `develop` from `feature/*`.
+- Do one task at a time. Don't switch to or create the next task's branch while the current task's changes are still uncommitted, or the changes will leak into the wrong branch.
+- `develop` and `main` are protected: no direct pushes, and PRs need the `CI passed` check.
+
 ## Repository layout
 
 BlogAI is a blogging platform for IT writers: they write posts with an AI writing assistant, publish them, follow each other, and chat in real time. The repo merges two formerly separate repos, and each half still builds and deploys on its own:
@@ -18,8 +28,8 @@ BlogAI is a blogging platform for IT writers: they write posts with an AI writin
 
 ### Backend (run from `Backend/`; start the DB from the repo root)
 ```bash
-docker compose up -d db                # (repo root) Postgres :5432 admin/admin db BlogAI; add pgadmin for :8080
-./mvnw spring-boot:run                 # dev profile, http://localhost:8081/api/v1, Swagger at /api/v1/swagger-ui
+docker compose up -d db                # (repo root) Postgres :5432 admin/admin db BlogAI; add pgadmin for :8081
+./mvnw spring-boot:run                 # dev profile, http://localhost:8082/api/v1, Swagger at /api/v1/swagger-ui
 ./mvnw clean package -DskipTests       # what the Dockerfile runs
 ./mvnw test -DargLine="-Duser.timezone=UTC"   # only test is contextLoads (needs DB + env vars)
 ./mvnw test -Dtest=BlogAiApplicationTests#contextLoads -DargLine="-Duser.timezone=UTC"
@@ -35,7 +45,7 @@ npm run dev        # Vite on :5173
 npm run build      # tsc -b && vite build (type errors fail the build; strict + noUnusedLocals/Parameters)
 npm run lint       # eslint flat config
 ```
-There is no frontend test runner. `npm run lint` must report 0 errors (CI gate); warnings are tolerated. `Frontend/.env` must define `VITE_API_BASE_URL` including the context path, e.g. `http://localhost:8081/api/v1`. Axios, SockJS (`/ws`) and the OAuth2 redirects (`/oauth2/authorization/{google|github}`) are all built from it.
+There is no frontend test runner. `npm run lint` must report 0 errors (CI gate); warnings are tolerated. `Frontend/.env` must define `VITE_API_BASE_URL` including the context path, e.g. `http://localhost:8082/api/v1`. Axios, SockJS (`/ws`) and the OAuth2 redirects (`/oauth2/authorization/{google|github}`) are all built from it.
 
 ### CI
 `.github/workflows/ci.yml` runs on PRs into `develop` and does real work only when the source branch is `feature/*`. It has two jobs:
