@@ -13,6 +13,7 @@ import { useBlogDetail } from "@/features/blog/hooks/useBlogDetail";
 import AuthorCard from "@/features/blog/components/AuthorCard";
 import RelatedSidebar from "@/features/blog/components/RelatedSidebar";
 import TagPill from "@/features/blog/components/TagPill";
+import { sanitizeHtml } from "@/shared/lib/sanitizeHtml";
 
 export default function BlogDetailPage() {
   const { blogId } = useParams<{ blogId: string }>();
@@ -151,7 +152,7 @@ export default function BlogDetailPage() {
             >
               <div
                 className="prose-content"
-                dangerouslySetInnerHTML={{ __html: blogDetail?.content ?? "" }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(blogDetail?.content) }}
               />
             </div>
 

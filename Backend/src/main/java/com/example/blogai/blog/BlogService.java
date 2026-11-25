@@ -46,6 +46,7 @@ public class BlogService {
     BlogTagRepository blogTagRepository;
     TagMapper tagMapper;
     HtmlImageProcessor htmlImageProcessor;
+    BlogHtmlSanitizer blogHtmlSanitizer;
     BlogLikeRepository blogLikeRepository;
     BlogViewRepository blogViewRepository;
     FollowRepository followRepository;
@@ -193,7 +194,7 @@ public class BlogService {
         // 2. Process & upload ảnh trong content theo blogId
         String processedContent = htmlImageProcessor
                 .processAndUploadImages(request.getContent(), userId, blogId);
-        blog.setContent(processedContent);
+        blog.setContent(blogHtmlSanitizer.sanitize(processedContent));
 
         // 3. Upload cover image theo blogId
         String coverUrl = uploadCoverImage(request.getCoverImageUrl(), blogId);
@@ -273,7 +274,7 @@ public class BlogService {
 
         String processedContent = htmlImageProcessor
                 .processAndUploadImages(request.getContent(), blog.getAuthor().getId().toString(), blogId.toString());
-        blog.setContent(processedContent);
+        blog.setContent(blogHtmlSanitizer.sanitize(processedContent));
 
         // Update cover image
         String imageUrl = uploadCoverImage(request.getCoverImageUrl(), blogId.toString());

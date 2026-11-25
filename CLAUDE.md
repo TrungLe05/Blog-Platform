@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Git workflow rules (mandatory)
 
 - **Never run `git commit`, `git push`, or open/merge PRs.** The owner does all of that. When a task is done, print:
-  - the `git add …` commands, split into one group per logical commit when the task touches several areas;
-  - a Conventional Commits message for each group (`fix(blog): …`, `feat(auth): …`);
+  - the `git add …` command(s). Use a **single commit** by default; split into groups by area only when a task touches more than ~20 files;
+  - a Conventional Commits message for each commit (`fix(blog): …`, `feat(auth): …`);
   - a short PR title and a 1–3 line PR description.
 - Each task, e.g. one audit item from `docs/audit-2026-11-25.md`, gets its own branch, `feature/<short-name>`, cut from an up-to-date `develop`. CI only accepts PRs into `develop` from `feature/*`.
 - Do one task at a time. Don't switch to or create the next task's branch while the current task's changes are still uncommitted, or the changes will leak into the wrong branch.
