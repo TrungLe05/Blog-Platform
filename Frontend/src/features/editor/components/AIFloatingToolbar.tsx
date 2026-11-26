@@ -1,20 +1,7 @@
-// src/components/dashboard/AIFloatingToolbar.tsx
-import { useEffect, useRef, useState } from "react";
-import {
-  Sparkles,
-  Scissors,
-  Expand,
-  MessageSquare,
-  SpellCheck2,
-  Loader2,
-  ChevronRight,
-} from "lucide-react";
-import type {
-  AIInstruction,
-  AIToolbarPosition,
-} from "@/features/editor/hooks/useAIToolbar";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Sparkles, Scissors, Expand, MessageSquare, SpellCheck2, Loader2, ChevronDown, Check } from "lucide-react";
+import type { AIInstruction, AIToolbarPosition } from "@/features/editor/hooks/useAIToolbar";
 
-// ── Types ─────────────────────────────────────────────────────────
 interface Props {
   visible: boolean;
   position: AIToolbarPosition;
@@ -25,46 +12,29 @@ interface Props {
   onClose: () => void;
 }
 
-// ── Action config ─────────────────────────────────────────────────
-const ACTION_CONFIG: {
-  key: AIInstruction;
-  label: string;
-  icon: React.ReactNode;
-  color: string;
-}[] = [
-  {
-    key: "improve",
-    label: "Improve",
-    icon: <Sparkles size={13} />,
-    color: "#a855f7",
-  },
-  {
-    key: "shorten",
-    label: "Shorten",
-    icon: <Scissors size={13} />,
-    color: "#3b82f6",
-  },
-  {
-    key: "expand",
-    label: "Expand",
-    icon: <Expand size={13} />,
-    color: "#10b981",
-  },
-  {
-    key: "grammar",
-    label: "Fix Grammar",
-    icon: <SpellCheck2 size={13} />,
-    color: "#f59e0b",
-  },
+const ACTION_CONFIG: { key: AIInstruction; label: string; icon: React.ReactNode }[] = [
+  { key: "improve", label: "Improve", icon: <Sparkles size={14} /> },
+  { key: "shorten", label: "Shorten", icon: <Scissors size={14} /> },
+  { key: "expand", label: "Expand", icon: <Expand size={14} /> },
+  { key: "grammar", label: "Fix grammar", icon: <SpellCheck2 size={14} /> },
 ];
 
-const TONE_OPTIONS: { key: AIInstruction; label: string }[] = [
-  { key: "tone:formal", label: "Formal" },
-  { key: "tone:casual", label: "Casual" },
-  { key: "tone:professional", label: "Professional" },
+const TONE_OPTIONS: { key: AIInstruction; label: string; hint: string }[] = [
+  { key: "tone:formal", label: "Formal", hint: "Precise, no slang" },
+  { key: "tone:casual", label: "Casual", hint: "Friendly and relaxed" },
+  { key: "tone:professional", label: "Professional", hint: "Clear and confident" },
 ];
 
-// ── Component ─────────────────────────────────────────────────────
+/** Gap between the selection and the bottom of the toolbar. */
+const TOOLBAR_GAP = 8;
+/** Room the tone menu needs above the toolbar; with less, it opens below instead. */
+const TONE_MENU_HEIGHT = 150;
+
+/**
+ * Dark floating toolbar shown above a text selection (TipTap content and plain fields).
+ * It is position: fixed with no overflow on its row, so the tone menu is never clipped:
+ * the menu is a sibling of the row and flips below the toolbar near the top of the window.
+ */
 export function AIFloatingToolbar({
   visible,
   position,
@@ -76,276 +46,182 @@ export function AIFloatingToolbar({
 }: Props) {
   const [toneOpen, setToneOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [toneLeft, setToneLeft] = useState(0);
+  const [toneBelow, setToneBelow] = useState(false);
 
-  // Animate mount
+  const ref = useRef<HTMLDivElement>(null);
+  const toneBtnRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
-    const id = requestAnimationFrame(() => setMounted(visible));
+    const id = requestAnimationFrame(() => {
+      setMounted(visible);
+      if (!visible) setToneOpen(false);
+    });
     return () => cancelAnimationFrame(id);
   }, [visible]);
 
-  // Đóng khi click ngoài
+  // Close on a click outside the toolbar and outside the AI result panel (separate DOM trees)
   useEffect(() => {
     if (!visible) return;
+    // The path is read from the event, not the live DOM: clicking a tone item or a button whose icon
+    // turns into a spinner removes the clicked node before this runs, and contains() would then call
+    // it an outside click and wipe the selection the rewrite needs.
     const handler = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      // Bỏ qua nếu click nằm trong toolbar HOẶC trong AIResultPanel
-      // (2 component render tách biệt về DOM nên .contains() không nhận ra nhau)
-      if (
-        ref.current &&
-        !ref.current.contains(target) &&
-        !target.closest("[data-ai-result-panel]")
-      ) {
-        onClose();
-      }
+      const path = e.composedPath();
+      const inside = path.some(
+        (n) => n === ref.current || (n instanceof HTMLElement && n.hasAttribute("data-ai-result-panel")),
+      );
+      if (!inside) onClose();
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [visible, onClose]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (toneOpen) setToneOpen(false);
+      else onClose();
+    };
+    // capture phase: runs before React handles the click, while the clicked nodes are still in place
+    document.addEventListener("mousedown", handler, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", handler, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [visible, onClose, toneOpen]);
+
+  // Keep the toolbar inside the window when the selection is near an edge. Done on the DOM node
+  // (margin-left) rather than in state, so measuring does not cause another render.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!visible || !el) return;
+    el.style.marginLeft = "0px";
+    const rect = el.getBoundingClientRect();
+    const margin = 8;
+    let shift = 0;
+    if (rect.left < margin) shift = margin - rect.left;
+    else if (rect.right > window.innerWidth - margin) shift = window.innerWidth - margin - rect.right;
+    el.style.marginLeft = `${shift}px`;
+  }, [visible, position.x, position.y, mounted]);
+
+  /** Opens the tone menu next to its button, flipping below the toolbar when there is no room above. */
+  const toggleTone = () => {
+    if (toneOpen) {
+      setToneOpen(false);
+      return;
+    }
+    const btn = toneBtnRef.current?.getBoundingClientRect();
+    const box = ref.current?.getBoundingClientRect();
+    if (btn && box) {
+      setToneLeft(btn.left - box.left + btn.width / 2);
+      setToneBelow(box.top < TONE_MENU_HEIGHT + 8);
+    }
+    setToneOpen(true);
+  };
 
   if (!visible) return null;
 
   const hasTone = availableActions.some((a) => a.startsWith("tone:"));
-  const visibleActions = ACTION_CONFIG.filter((a) =>
-    availableActions.includes(a.key),
-  );
+  const visibleActions = ACTION_CONFIG.filter((a) => availableActions.includes(a.key));
+  const toneActive = !!activeInstruction?.startsWith("tone:");
+
+  const actionClass = (active: boolean, dimmed: boolean) =>
+    `flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors ${
+      active ? "bg-brand text-brand-foreground" : "text-white/80 hover:bg-white/10 hover:text-white"
+    } ${dimmed ? "cursor-not-allowed opacity-40" : ""}`;
 
   return (
     <div
       ref={ref}
+      role="toolbar"
+      aria-label="AI writing tools"
+      className="fixed z-[9999] w-max max-w-[94vw] transition-[opacity,transform] duration-150 ease-out"
       style={{
-        position: "fixed",
-        top: position.y - 56,
-        left: `clamp(84px, ${position.x}px, calc(100vw - 84px))`,
-        transform: `translateX(-50%) scale(${mounted ? 1 : 0.85})`,
+        // the bottom edge sits just above the selection, however many rows the toolbar wraps to
+        top: position.y + 12 - TOOLBAR_GAP,
+        left: position.x,
+        transform: `translate(-50%, -100%) scale(${mounted ? 1 : 0.92})`,
+        transformOrigin: "bottom center",
         opacity: mounted ? 1 : 0,
-        transition: "opacity 0.15s ease, transform 0.15s ease",
-        zIndex: 9999,
-        maxWidth: "94vw",
       }}
     >
-      {/* Main toolbar */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "2px",
-          background: "#191919",
-          borderRadius: "999px",
-          padding: "4px 6px",
-          boxShadow: "0 4px 24px rgba(0,0,0,0.32), 0 1px 4px rgba(0,0,0,0.2)",
-          border: "1px solid rgba(255,255,255,0.08)",
-          whiteSpace: "nowrap",
-          overflowX: "auto",
-          maxWidth: "94vw",
-        }}
-      >
-        {/* AI badge */}
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "4px",
-            padding: "3px 8px",
-            borderRadius: "999px",
-            background: "var(--brand)",
-            color: "white",
-            fontSize: "10px",
-            fontWeight: 800,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            marginRight: "4px",
-          }}
-        >
-          <Sparkles size={10} />
+      <div className="flex flex-wrap items-center justify-center gap-0.5 rounded-[22px] border border-white/10 bg-[#191919] p-1 shadow-[0_8px_28px_rgb(0_0_0/0.30)]">
+        <span className="mr-0.5 flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold text-[#3fb37a]">
+          <Sparkles size={14} />
           AI
         </span>
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-white/15" aria-hidden="true" />
 
-        {/* Separator */}
-        <div
-          style={{
-            width: "1px",
-            height: "18px",
-            background: "rgba(255,255,255,0.12)",
-            margin: "0 4px",
-          }}
-        />
-
-        {/* Action buttons */}
         {visibleActions.map((action) => {
           const isActive = activeInstruction === action.key;
+          const dimmed = isLoading && !isActive;
           return (
             <button
               key={action.key}
+              type="button"
               onMouseDown={(e) => {
-                e.preventDefault(); // giữ selection
+                e.preventDefault(); // keep the selection
                 if (!isLoading) onAction(action.key);
               }}
-              disabled={isLoading && !isActive}
-              title={action.label}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "5px 10px",
-                borderRadius: "999px",
-                border: "none",
-                background: isActive ? "var(--brand)" : "transparent",
-                color: isActive ? "white" : "rgba(255,255,255,0.75)",
-                fontSize: "12px",
-                fontWeight: 600,
-                cursor: isLoading && !isActive ? "not-allowed" : "pointer",
-                opacity: isLoading && !isActive ? 0.4 : 1,
-                transition: "background 0.15s, color 0.15s, opacity 0.15s",
-              }}
-              onMouseEnter={(e) => {
-                if (!isLoading || isActive) {
-                  (e.currentTarget as HTMLButtonElement).style.background =
-                    isActive ? "var(--brand)" : "rgba(255,255,255,0.1)";
-                }
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.background =
-                  isActive ? "var(--brand)" : "transparent";
-              }}
+              disabled={dimmed}
+              className={actionClass(isActive, dimmed)}
             >
-              {isLoading && isActive ? (
-                <Loader2 size={12} className="animate-spin" />
-              ) : (
-                action.icon
-              )}
+              {isLoading && isActive ? <Loader2 size={14} className="animate-spin" /> : action.icon}
               {action.label}
             </button>
           );
         })}
 
-        {/* Change Tone */}
         {hasTone && (
-          <div style={{ position: "relative" }}>
-            <button
-              onMouseDown={(e) => {
-                e.preventDefault();
-                if (!isLoading) setToneOpen((p) => !p);
-              }}
-              disabled={isLoading}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "5px 10px",
-                borderRadius: "999px",
-                border: "none",
-                background: activeInstruction?.startsWith("tone:")
-                  ? "var(--brand)"
-                  : "transparent",
-                color: activeInstruction?.startsWith("tone:")
-                  ? "white"
-                  : "rgba(255,255,255,0.75)",
-                fontSize: "12px",
-                fontWeight: 600,
-                cursor: isLoading ? "not-allowed" : "pointer",
-                opacity: isLoading ? 0.4 : 1,
-                transition: "background 0.15s, color 0.15s",
-              }}
-              onMouseEnter={(e) => {
-                if (!isLoading)
-                  (e.currentTarget as HTMLButtonElement).style.background =
-                    activeInstruction?.startsWith("tone:")
-                      ? "var(--brand)"
-                      : "rgba(255,255,255,0.1)";
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.background =
-                  activeInstruction?.startsWith("tone:")
-                    ? "var(--brand)"
-                    : "transparent";
-              }}
-            >
-              {isLoading && activeInstruction?.startsWith("tone:") ? (
-                <Loader2 size={12} className="animate-spin" />
-              ) : (
-                <MessageSquare size={13} />
-              )}
-              Tone
-              <ChevronRight
-                size={11}
-                style={{
-                  transform: toneOpen ? "rotate(90deg)" : "rotate(0)",
-                  transition: "transform 0.15s",
-                  opacity: 0.6,
-                }}
-              />
-            </button>
-
-            {/* Tone submenu */}
-            {toneOpen && !isLoading && (
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: "calc(100% + 6px)",
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  background: "#191919",
-                  borderRadius: "12px",
-                  padding: "4px",
-                  boxShadow: "0 4px 24px rgba(0,0,0,0.4)",
-                  border: "1px solid rgba(255,255,255,0.08)",
-                  minWidth: "130px",
-                }}
-              >
-                {TONE_OPTIONS.filter((t) =>
-                  availableActions.includes(t.key),
-                ).map((tone) => (
-                  <button
-                    key={tone.key}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setToneOpen(false);
-                      onAction(tone.key);
-                    }}
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      padding: "7px 12px",
-                      borderRadius: "8px",
-                      border: "none",
-                      background: "transparent",
-                      color: "rgba(255,255,255,0.8)",
-                      fontSize: "12px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      textAlign: "left",
-                      transition: "background 0.1s",
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLButtonElement).style.background =
-                        "rgba(255,255,255,0.1)";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLButtonElement).style.background =
-                        "transparent";
-                    }}
-                  >
-                    {tone.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <button
+            ref={toneBtnRef}
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={toneOpen}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              if (!isLoading) toggleTone();
+            }}
+            disabled={isLoading && !toneActive}
+            className={actionClass(toneActive || toneOpen, isLoading && !toneActive)}
+          >
+            {isLoading && toneActive ? <Loader2 size={14} className="animate-spin" /> : <MessageSquare size={14} />}
+            Tone
+            <ChevronDown size={13} className={`transition-transform ${toneOpen !== toneBelow ? "rotate-180" : ""}`} />
+          </button>
         )}
       </div>
 
-      {/* Arrow down */}
-      <div
-        style={{
-          width: 0,
-          height: 0,
-          borderLeft: "6px solid transparent",
-          borderRight: "6px solid transparent",
-          borderTop: "6px solid #191919",
-          margin: "0 auto",
-        }}
-      />
+      {hasTone && toneOpen && !isLoading && (
+        <div
+          role="menu"
+          aria-label="Change tone"
+          className={`absolute w-56 -translate-x-1/2 rounded-xl border border-white/10 bg-[#191919] p-1 shadow-[0_12px_32px_rgb(0_0_0/0.35)] ${
+            toneBelow ? "top-full mt-2" : "bottom-full mb-2"
+          }`}
+          style={{ left: toneLeft }}
+        >
+          {TONE_OPTIONS.filter((t) => availableActions.includes(t.key)).map((tone) => {
+            const current = activeInstruction === tone.key;
+            return (
+              <button
+                key={tone.key}
+                type="button"
+                role="menuitem"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setToneOpen(false);
+                  onAction(tone.key);
+                }}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/10"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[13px] font-medium text-white">{tone.label}</span>
+                  <span className="text-[11px] text-white/55">{tone.hint}</span>
+                </span>
+                {current && <Check size={14} className="shrink-0 text-[#3fb37a]" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

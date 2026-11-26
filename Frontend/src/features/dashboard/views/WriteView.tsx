@@ -24,7 +24,7 @@ import {
   sameDraft,
   writeLocalDraft,
 } from "@/features/dashboard/utils/localDraft";
-import { sanitizeHtml } from "@/shared/lib/sanitizeHtml";
+import RichContent from "@/shared/components/common/RichContent";
 
 const emptyState = { title: "", summary: "", content: "", coverImageUrl: "" };
 
@@ -527,7 +527,7 @@ export function WriteView() {
             {summary && <p className="text-xl leading-snug text-muted-foreground">{summary}</p>}
             {coverImagePreview && <img src={coverImagePreview} alt="" className="w-full rounded object-cover" />}
             {content ? (
-              <div className="prose-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }} />
+              <RichContent html={content} />
             ) : (
               <p className="text-muted-foreground">Start writing to see the preview.</p>
             )}

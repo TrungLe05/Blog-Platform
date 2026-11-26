@@ -459,17 +459,31 @@
   color: var(--reading);
 }
 
+/* Section break drawn as "· · ·". The <hr> needs a real height and visible overflow,
+   otherwise Tailwind's preflight (height: 0) and the browser (overflow: hidden) hide the dots. */
 .ProseMirror hr,
 .prose-content hr {
+  display: block;
+  height: auto;
+  overflow: visible;
   border: none;
   margin: 2.5rem 0;
   text-align: center;
+  line-height: 1;
 }
 .ProseMirror hr::after,
 .prose-content hr::after {
   content: "· · ·";
+  display: inline-block;
+  font-size: 1.5rem;
   letter-spacing: 0.75em;
+  margin-right: -0.75em;
   color: var(--muted-foreground);
+}
+.ProseMirror hr.ProseMirror-selectednode {
+  outline: 2px solid var(--brand);
+  outline-offset: 6px;
+  border-radius: 4px;
 }
 
 .ProseMirror a,
@@ -528,6 +542,102 @@
   padding: 0;
   font-size: inherit;
 }
+/* Editor code block: room for the language picker in the top-right corner */
+.ProseMirror .code-block pre {
+  padding-top: 2.75rem;
+}
+
+/* Syntax colours (highlight.js / lowlight class names), tuned for both themes */
+:root {
+  --code-keyword: #b3245a;
+  --code-string: #146c43;
+  --code-number: #9a5b00;
+  --code-title: #6f42c1;
+  --code-type: #0a5fa8;
+  --code-comment: #6b6b6b;
+  --code-meta: #8a5a00;
+}
+.dark {
+  --code-keyword: #ff7ab2;
+  --code-string: #7ee2a8;
+  --code-number: #f2c66d;
+  --code-title: #c4a5ff;
+  --code-type: #6cc1ff;
+  --code-comment: #8b8b8b;
+  --code-meta: #e6b673;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-section {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-template-tag,
+.hljs-template-variable {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable.language_ {
+  color: var(--code-number);
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: var(--code-title);
+}
+.hljs-type,
+.hljs-built_in,
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-params {
+  color: var(--code-type);
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-deletion {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.hljs-meta,
+.hljs-tag {
+  color: var(--code-meta);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+
+/* Embedded YouTube video: full column width, 16:9 */
+.ProseMirror div[data-youtube-video],
+.prose-content div[data-youtube-video] {
+  margin: 2rem 0;
+}
+.ProseMirror div[data-youtube-video] iframe,
+.prose-content div[data-youtube-video] iframe,
+.prose-content iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+}
+.ProseMirror div[data-youtube-video].ProseMirror-selectednode iframe {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
 
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -545,16 +655,16 @@
 .rich-toolbar-scroll::-webkit-scrollbar {
   display: none;
 }
+/* One row: 30px buttons fit the 20 tools in the writing column; narrower screens scroll sideways */
 .rich-toolbar-btn {
-  min-width: 40px;
-  min-height: 40px;
-  padding: 8px 10px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
 }
 @media (min-width: 640px) {
   .rich-toolbar-btn {
-    min-width: 34px;
-    min-height: 34px;
-    padding: 6px 8px;
+    width: 30px;
+    height: 30px;
   }
 }
 

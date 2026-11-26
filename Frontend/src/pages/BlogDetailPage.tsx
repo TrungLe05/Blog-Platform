@@ -6,7 +6,7 @@ import AuthorCard from "@/features/blog/components/AuthorCard";
 import BlogCard from "@/features/blog/components/BlogCard";
 import TagPill from "@/features/blog/components/TagPill";
 import Avatar from "@/shared/components/common/Avatar";
-import { sanitizeHtml } from "@/shared/lib/sanitizeHtml";
+import RichContent from "@/shared/components/common/RichContent";
 import { formatBlogDate, formatCount, readingTime } from "@/features/blog/utils/blogFormat";
 
 function ArticleSkeleton() {
@@ -136,7 +136,7 @@ export default function BlogDetailPage() {
               <img src={blogDetail.coverImageUrl} alt="" className="mt-2 w-full rounded object-cover" />
             )}
 
-            <div className="prose-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(blogDetail.content) }} />
+            <RichContent html={blogDetail.content} />
 
             {blogDetail.tags?.length > 0 && (
               <div className="flex flex-wrap gap-2">

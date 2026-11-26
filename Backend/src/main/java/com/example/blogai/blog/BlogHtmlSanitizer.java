@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
 
 /**
  * Removes anything from blog HTML that the TipTap editor cannot produce (scripts,
- * event handlers, javascript: URLs, iframes, arbitrary styles…) before it is stored.
+ * event handlers, javascript: URLs, foreign iframes, arbitrary styles…) before it is stored.
+ * The only iframe allowed is a YouTube embed player written by the editor's video embed.
  * Audit H-3: content is rendered with dangerouslySetInnerHTML on the frontend.
  */
 @Component
@@ -22,9 +23,19 @@ public class BlogHtmlSanitizer {
 
     private static final String[] ALIGNABLE = {"p", "h1", "h2", "h3", "h4", "h5", "h6"};
 
-    /** Mirrors the TipTap extensions used in RichEditor (StarterKit, Underline, Image, Link, TextAlign). */
+    /** youtube.com / youtube-nocookie.com embed players only; anything else framed is dropped. */
+    static final Pattern YOUTUBE_EMBED = Pattern.compile(
+            "^https://(www\\.)?(youtube\\.com|youtube-nocookie\\.com)/embed/[\\w-]{6,20}(\\?[\\w=&%.-]*)?$");
+
+    /** Code blocks carry the highlight.js language as class="language-xxx"; no other classes are kept. */
+    private static final Pattern LANGUAGE_CLASS = Pattern.compile("^language-[a-z0-9+#-]{1,30}$");
+
+    /** Mirrors the TipTap extensions used in RichEditor (StarterKit, Underline, Image, Link, TextAlign, CodeBlockLowlight, Youtube). */
     private static final Safelist SAFELIST = Safelist.relaxed()
-            .addTags("s", "hr")
+            .addTags("s", "hr", "iframe")
+            .addAttributes("div", "data-youtube-video")
+            .addAttributes("iframe", "src", "width", "height", "allowfullscreen")
+            .addProtocols("iframe", "src", "https")
             .addAttributes("a", "target")
             .addAttributes("code", "class")
             .addAttributes("pre", "class")
@@ -52,6 +63,20 @@ public class BlogHtmlSanitizer {
         // data: URLs are only kept for real images
         for (Element img : doc.select("img[src^=data:]")) {
             if (!img.attr("src").toLowerCase().startsWith("data:image/")) img.removeAttr("src");
+        }
+        // frames: YouTube embeds only, with a fixed set of attributes
+        for (Element frame : doc.select("iframe")) {
+            if (!YOUTUBE_EMBED.matcher(frame.attr("src")).matches()) {
+                frame.remove();
+            } else {
+                frame.attr("allowfullscreen", "true");
+            }
+        }
+        // classes on code: the language marker only
+        for (Element el : doc.select("code[class], pre[class]")) {
+            String lang = el.classNames().stream().filter(c -> LANGUAGE_CLASS.matcher(c).matches()).findFirst().orElse(null);
+            if (lang == null) el.removeAttr("class");
+            else el.attr("class", lang);
         }
         // a target is only allowed to open a new tab
         for (Element a : doc.select("a[target]")) {

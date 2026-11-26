@@ -82,4 +82,46 @@ class BlogHtmlSanitizerTest {
         assertThat(sanitizer.sanitize(null)).isNull();
         assertThat(sanitizer.sanitize("  ")).isEqualTo("  ");
     }
+
+    @Test
+    void keepsYoutubeEmbedsFromTheEditor() {
+        String html = "<div data-youtube-video=\"\"><iframe width=\"640\" height=\"360\" allowfullscreen=\"true\" "
+                + "src=\"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?modestbranding=1\" onload=\"alert(1)\"></iframe></div>";
+
+        String out = sanitizer.sanitize(html);
+
+        assertThat(out)
+                .contains("data-youtube-video")
+                .contains("src=\"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?modestbranding=1\"")
+                .contains("allowfullscreen")
+                .doesNotContain("onload");
+    }
+
+    @Test
+    void keepsShareParametersOfYoutubeEmbedCode() {
+        // what YouTube's "Embed" dialog produces, after the editor has turned it into a video node
+        String html = "<div data-youtube-video=\"\"><iframe src=\"https://www.youtube.com/embed/mYjenjstDGM?si=rCW0zeHvCf32z7i3&amp;start=60\" "
+                + "width=\"640\" height=\"360\" allowfullscreen=\"true\"></iframe></div>";
+
+        assertThat(sanitizer.sanitize(html))
+                .contains("src=\"https://www.youtube.com/embed/mYjenjstDGM?si=rCW0zeHvCf32z7i3&amp;start=60\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "<iframe src=\"http://www.youtube.com/embed/dQw4w9WgXcQ\"></iframe>",
+            "<iframe src=\"https://www.youtube.com.evil.example/embed/dQw4w9WgXcQ\"></iframe>",
+            "<iframe src=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"></iframe>",
+            "<iframe srcdoc=\"<script>alert(1)</script>\"></iframe>",
+    })
+    void dropsEveryOtherFrame(String payload) {
+        assertThat(sanitizer.sanitize(payload).toLowerCase()).doesNotContain("<iframe", "<script");
+    }
+
+    @Test
+    void keepsOnlyTheLanguageClassOnCode() {
+        String out = sanitizer.sanitize("<pre><code class=\"hljs language-typescript evil\">x</code></pre>");
+
+        assertThat(out).contains("<code class=\"language-typescript\">x</code>");
+    }
 }
