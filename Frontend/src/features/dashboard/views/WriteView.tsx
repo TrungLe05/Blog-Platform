@@ -13,15 +13,35 @@ import {
   FULL_AI_ACTIONS,
   TITLE_AI_ACTIONS,
 } from "@/features/editor/constants/aiActions";
-import { TagResponse } from "@/features/blog/types/blog.types";
+import { BlogResponse, TagResponse } from "@/features/blog/types/blog.types";
+import useAuthStore from "@/features/auth/stores/authStore";
+import { useAutosave } from "@/features/dashboard/hooks/useAutosave";
+import {
+  clearLocalDraft,
+  isEmptyDraft,
+  localDraftKey,
+  readLocalDraft,
+  sameDraft,
+  writeLocalDraft,
+} from "@/features/dashboard/utils/localDraft";
 import { sanitizeHtml } from "@/shared/lib/sanitizeHtml";
 
 const emptyState = { title: "", summary: "", content: "", coverImageUrl: "" };
 
+type TextFields = { title: string; summary: string; content: string; tags: string[] };
+
+/** What the server autosave compares: the text fields plus whether a new cover is waiting to upload. */
+const snapshotOf = (f: TextFields, cover: File | null) =>
+  JSON.stringify([f.title, f.summary, f.content, f.tags, cover ? `${cover.name}:${cover.size}:${cover.lastModified}` : ""]);
+
+function formatSavedTime(d: Date) {
+  return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
 export function WriteView() {
-  // ── 1. State giờ nằm hẳn ở đây, không nhận từ props nữa ──
   const [searchParams, setSearchParams] = useSearchParams();
   const editId = searchParams.get("editId");
+  const userId = useAuthStore((s) => s.user?.id);
 
   const [activeTab, setActiveTab] = useState<"write" | "preview">("write");
   const [title, setTitle] = useState(emptyState.title);
@@ -31,22 +51,35 @@ export function WriteView() {
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [editingBlogId, setEditingBlogId] = useState<string | null>(null);
+  const [editingStatus, setEditingStatus] = useState<BlogResponse["blogStatus"] | null>(null);
   const [isDraftSaving, setIsDraftSaving] = useState(false);
   const [isPublishSaving, setIsPublishSaving] = useState(false);
   const [isLoadingBlog, setIsLoadingBlog] = useState(false);
+  // False until the editor has been filled from the server and/or the local copy; nothing is saved before that.
+  const [hydrated, setHydrated] = useState(false);
+  const [localSavedAt, setLocalSavedAt] = useState<Date | null>(null);
+  // Last text known to be on the server; matching text needs no local copy.
+  const serverFields = useRef<TextFields | null>(null);
 
   const [tagsData, setTagsData] = useState<TagResponse[] | null>([]);
   const [selectedGroup, setSelectedGroup] = useState("");
   const [selectedTagInGroup, setSelectedTagInGroup] = useState("");
-  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(
-    null,
-  );
+  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const wordCount = content.split(/\s+/).filter(Boolean).length;
+  const wordCount = content.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
 
   const prePublishReview = usePrePublishReview();
 
-  // ── 2. Load danh sách tag (giữ nguyên logic cũ) ──
+  const storyKey = localDraftKey(userId, editingBlogId ?? editId);
+  const fields: TextFields = { title, summary, content, tags };
+
+  const applyFields = (f: TextFields) => {
+    setTitle(f.title);
+    setSummary(f.summary);
+    setContent(f.content);
+    setTags(f.tags);
+  };
+
   useEffect(() => {
     blogApi
       .getAllTag()
@@ -54,38 +87,115 @@ export function WriteView() {
       .catch(console.error);
   }, []);
 
-  // ── 3. QUAN TRỌNG: tự load bài viết khi URL có ?editId=... ──
-  // (thay thế hoàn toàn cho handleEditBlog trước đây nằm ở DashboardPage)
+  // ── Load: a new story silently restores its local copy; ?editId=… loads the post, then any newer local copy ──
   useEffect(() => {
-    if (!editId || editId === editingBlogId) return;
+    if (editId && editId === editingBlogId) return;
+    let cancelled = false;
+
+    if (!editId) {
+      const local = readLocalDraft(localDraftKey(userId, null));
+      if (local && !isEmptyDraft(local)) {
+        applyFields(local);
+      }
+      setHydrated(true);
+      return;
+    }
+
+    setHydrated(false);
     setIsLoadingBlog(true);
     blogApi
       .getBlogDetailById(editId)
       .then(({ data }) => {
+        if (cancelled) return;
         const blog = data.result;
-        setTitle(blog.title ?? "");
-        setSummary(blog.summary ?? "");
-        setContent(blog.content ?? "");
+        const server: TextFields = {
+          title: blog.title ?? "",
+          summary: blog.summary ?? "",
+          content: blog.content ?? "",
+          tags: blog.tags ?? [],
+        };
         setCoverImageUrl(blog?.coverImageUrl ?? "");
         setCoverImagePreview(blog?.coverImageUrl ?? null);
         setCoverImageFile(null);
-        setTags(blog.tags ?? []);
         setEditingBlogId(editId);
+        setEditingStatus(blog.blogStatus);
+        serverFields.current = server;
+        autosave.markSaved(snapshotOf(server, null));
+
+        const key = localDraftKey(userId, editId);
+        const local = readLocalDraft(key);
+        if (local && !sameDraft(local, server)) {
+          applyFields(local);
+        } else {
+          clearLocalDraft(key);
+          applyFields(server);
+        }
       })
       .catch((e) => console.error(e))
-      .finally(() => setIsLoadingBlog(false));
-  }, [editId, editingBlogId]);
+      .finally(() => {
+        if (cancelled) return;
+        setIsLoadingBlog(false);
+        setHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the story in the URL changes
+  }, [editId, editingBlogId, userId]);
 
-  // ── 4. Reset form dùng chung cho: publish xong / save draft lần đầu / bấm New Post ──
+  // ── Local copy: every change is kept on this device (debounced), so a refresh never loses text ──
+  useEffect(() => {
+    if (!hydrated) return;
+    const t = setTimeout(() => {
+      if (isEmptyDraft(fields) || (serverFields.current && sameDraft(fields, serverFields.current))) {
+        clearLocalDraft(storyKey);
+        return;
+      }
+      writeLocalDraft(storyKey, fields);
+      setLocalSavedAt(new Date());
+    }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fields` is rebuilt from these values
+  }, [title, summary, content, tags, storyKey, hydrated]);
+
+  // ── Server autosave: drafts only, once the fields the API requires are filled ──
+  const canAutosave =
+    hydrated &&
+    !!editingBlogId &&
+    editingStatus === "DRAFT" &&
+    !!title.trim() &&
+    !!summary.trim() &&
+    !!content.replace(/<[^>]+>/g, "").trim() &&
+    !isDraftSaving &&
+    !isPublishSaving;
+
+  const autosave = useAutosave({
+    value: snapshotOf(fields, coverImageFile),
+    enabled: canAutosave,
+    delay: 3000,
+    save: async () => {
+      if (!editingBlogId) return;
+      const sentCover = coverImageFile;
+      const sent = fields;
+      await blogApi.updateDraft(editingBlogId, { title, summary, content, tags, coverImage: sentCover });
+      serverFields.current = sent;
+      // The cover is uploaded once; later saves keep the stored one.
+      if (sentCover) setCoverImageFile((f) => (f === sentCover ? null : f));
+      clearLocalDraft(localDraftKey(userId, editingBlogId));
+    },
+  });
+
+  // ── Reset (New, after publish) ──
   const resetForm = () => {
-    setTitle(emptyState.title);
-    setSummary(emptyState.summary);
-    setContent(emptyState.content);
+    clearLocalDraft(storyKey);
+    applyFields({ title: "", summary: "", content: "", tags: [] });
     setCoverImageUrl(emptyState.coverImageUrl);
     setCoverImageFile(null);
     setCoverImagePreview(null);
-    setTags([]);
     setEditingBlogId(null);
+    setEditingStatus(null);
+    setLocalSavedAt(null);
+    serverFields.current = null;
     const next = new URLSearchParams(searchParams);
     next.delete("editId");
     setSearchParams(next, { replace: true });
@@ -93,9 +203,9 @@ export function WriteView() {
 
   const handleNewPost = () => {
     if (!editingBlogId) return;
-    toast("Discard current edits?", {
-      description: "You are currently editing a post.",
-      action: { label: "Confirm", onClick: resetForm },
+    toast("Start a new story?", {
+      description: "This draft stays saved in your profile.",
+      action: { label: "New story", onClick: resetForm },
       cancel: { label: "Cancel", onClick: () => {} },
     });
   };
@@ -127,12 +237,7 @@ export function WriteView() {
 
   const runValidation = (forPublish: boolean) =>
     editingBlogId
-      ? validateUpdateBlog({
-          title,
-          summary,
-          content,
-          coverImage: coverImageFile,
-        })
+      ? validateUpdateBlog({ title, summary, content, coverImage: coverImageFile })
       : validateCreateBlog({
           title,
           summary,
@@ -142,7 +247,6 @@ export function WriteView() {
           requireCover: forPublish,
         });
 
-  // ── 5. Copy nguyên 3 hàm này từ DashboardPage cũ, chỉ đổi tagsSelection → tags ──
   const handleSaveDraft = async () => {
     const errors = runValidation(false);
     if (errors.length > 0) {
@@ -152,25 +256,28 @@ export function WriteView() {
     setIsDraftSaving(true);
     try {
       if (editingBlogId) {
-        await blogApi.updateDraft(editingBlogId, {
-          title,
-          summary,
-          content,
-          tags,
-          coverImage: coverImageFile,
-        });
-        toast.success("Draft updated successfully");
+        await blogApi.updateDraft(editingBlogId, { title, summary, content, tags, coverImage: coverImageFile });
+        autosave.markSaved(snapshotOf(fields, null));
+        serverFields.current = fields;
+        clearLocalDraft(storyKey);
+        setLocalSavedAt(null);
+        setCoverImageFile(null);
+        toast.success("Draft saved");
       } else {
-        const { data } = await blogApi.saveDraft({
-          title,
-          summary,
-          content,
-          tags,
-          coverImage: coverImageFile,
-        });
-        setEditingBlogId(data.result.blogId);
-        toast.success("Draft saved successfully");
-        resetForm();
+        const { data } = await blogApi.saveDraft({ title, summary, content, tags, coverImage: coverImageFile });
+        const id = data.result.blogId;
+        // Keep writing: the story now has an id, so later changes autosave to it.
+        clearLocalDraft(localDraftKey(userId, null));
+        setEditingBlogId(id);
+        setEditingStatus("DRAFT");
+        setCoverImageFile(null);
+        setLocalSavedAt(null);
+        serverFields.current = fields;
+        autosave.markSaved(snapshotOf(fields, null));
+        const next = new URLSearchParams(searchParams);
+        next.set("editId", id);
+        setSearchParams(next, { replace: true });
+        toast.success("Draft saved. Changes now save automatically.");
       }
     } catch (e) {
       toast.error(extractApiError(e));
@@ -183,24 +290,12 @@ export function WriteView() {
     setIsPublishSaving(true);
     try {
       if (editingBlogId) {
-        await blogApi.updateDraft(editingBlogId, {
-          title,
-          summary,
-          content,
-          tags,
-          coverImage: coverImageFile,
-        });
+        await blogApi.updateDraft(editingBlogId, { title, summary, content, tags, coverImage: coverImageFile });
         await blogApi.publishBlog(editingBlogId);
       } else {
-        await blogApi.saveAndPublishBlog({
-          title,
-          summary,
-          content,
-          tags,
-          coverImage: coverImageFile,
-        });
+        await blogApi.saveAndPublishBlog({ title, summary, content, tags, coverImage: coverImageFile });
       }
-      toast.success("Blog published successfully!");
+      toast.success("Story published");
       resetForm();
     } catch (e) {
       toast.error(extractApiError(e));
@@ -216,8 +311,7 @@ export function WriteView() {
       return;
     }
     toast("Ready to publish?", {
-      description:
-        "You can let AI check readability, SEO and engagement first, or publish right away.",
+      description: "You can let AI check readability, SEO and engagement first, or publish right away.",
       action: {
         label: "AI Review",
         onClick: () => prePublishReview.runReview({ title, summary, content }),
@@ -225,6 +319,24 @@ export function WriteView() {
       cancel: { label: "Publish Now", onClick: () => doPublish() },
     });
   };
+
+  const saveStatus = isLoadingBlog
+    ? "Loading story…"
+    : autosave.state === "saving"
+      ? "Saving…"
+      : autosave.state === "error"
+        ? "Couldn't save to the server. Your text is kept on this device."
+        : autosave.state === "saved" && autosave.savedAt
+          ? `Saved · ${formatSavedTime(autosave.savedAt)}`
+          : editingBlogId && editingStatus === "DRAFT" && autosave.state === "pending"
+            ? "Unsaved changes"
+            : localSavedAt
+              ? `Saved At · ${formatSavedTime(localSavedAt)}`
+              : editingBlogId
+                ? editingStatus === "DRAFT"
+                  ? "Draft"
+                  : "Editing published story"
+                : "New story";
 
   return (
     <div className="flex h-full flex-col">
@@ -244,8 +356,14 @@ export function WriteView() {
             </button>
           ))}
         </div>
-        <span className="hidden text-sm text-muted-foreground sm:inline">
-          {isLoadingBlog ? "Loading post…" : editingBlogId ? "Editing draft" : "New story"}
+        <span
+          role="status"
+          aria-live="polite"
+          className={`hidden max-w-[22rem] truncate text-sm sm:inline ${
+            autosave.state === "error" ? "text-danger" : "text-muted-foreground"
+          }`}
+        >
+          {saveStatus}
         </span>
         <div className="ml-auto flex items-center gap-2 py-2.5">
           {editingBlogId && (
