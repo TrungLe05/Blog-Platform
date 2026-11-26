@@ -14,14 +14,12 @@ export function AuthShell({
   return (
     <div className="flex min-h-screen flex-wrap bg-background text-foreground">
       <aside className="hidden flex-[1_1_420px] flex-col justify-between gap-12 bg-surface px-14 py-12 lg:flex">
-        <Logo className="text-[28px]" />
+        <Logo className="text-[26px]" />
         <div className="max-w-[440px]">{aside}</div>
-        <span className="text-[13px] text-muted-foreground">
-          © {new Date().getFullYear()} BlogAI
-        </span>
+        <span className="text-[13px] text-muted-foreground">© {new Date().getFullYear()} Codequill</span>
       </aside>
       <main className="flex flex-[1_1_480px] flex-col items-center justify-center px-6 py-12">
-        <Logo className="mb-10 text-[26px] lg:hidden" />
+        <Logo className="mb-10 text-[24px] lg:hidden" />
         {children}
       </main>
     </div>

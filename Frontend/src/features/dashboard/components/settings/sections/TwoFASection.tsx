@@ -223,7 +223,7 @@ export default function TwoFASection() {
         <div className="panel p-5">
           <StepBar current={1} />
           <p className="mb-1 text-sm font-semibold">Enter the code from the app</p>
-          <p className="mb-4 text-[13px] text-muted-foreground">Type the 6-digit code shown for BlogAI.</p>
+          <p className="mb-4 text-[13px] text-muted-foreground">Type the 6-digit code shown for Codequill.</p>
           <OtpInput value={otpCode} onChange={setOtpCode} />
           <div className="mt-4 flex gap-2">
             <button type="button" className="btn btn-ghost" onClick={() => setStep("setup")}>

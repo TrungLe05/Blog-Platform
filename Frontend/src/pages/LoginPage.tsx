@@ -112,7 +112,7 @@ function LoginPage() {
           Sign in
         </button>
         <p className="text-center text-sm text-muted-foreground">
-          New to BlogAI?{" "}
+          New to Codequill?{" "}
           <Link to="/register" className="font-medium text-brand hover:underline">
             Create an account
           </Link>

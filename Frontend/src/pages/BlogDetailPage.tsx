@@ -164,7 +164,7 @@ export default function BlogDetailPage() {
       {relatedBlogs.length > 0 && (
         <section className="bg-surface px-6 py-14">
           <div className="mx-auto flex max-w-[1080px] flex-col gap-7">
-            <h2 className="text-lg font-bold">More from BlogAI</h2>
+            <h2 className="text-lg font-bold">More from Codequill</h2>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-8">
               {relatedBlogs.slice(0, 3).map((blog) => (
                 <BlogCard key={blog.blogId} blog={blog} />

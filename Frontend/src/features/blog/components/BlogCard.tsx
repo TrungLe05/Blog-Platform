@@ -8,7 +8,7 @@ interface Props {
   onTagClick?: (tag: string) => void;
 }
 
-/** Grid card for Explore and "More from BlogAI": cover, author, serif title, meta. */
+/** Grid card for Explore and "More from Codequill": cover, author, serif title, meta. */
 export default function BlogCard({ blog, onTagClick }: Props) {
   const tag = blog.tags?.[0];
 
