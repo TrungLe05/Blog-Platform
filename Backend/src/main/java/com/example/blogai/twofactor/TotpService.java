@@ -33,7 +33,7 @@ public class TotpService {
 
     UserRepository userRepository;
 
-    static final String ISSUER = "BlogAI";
+    static final String ISSUER = "Codequill";
 
     public String generateSecret() {
         byte[] bytes = new byte[20];

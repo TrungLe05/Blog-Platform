@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository layout
 
-BlogAI is a blogging platform for IT writers: they write posts with an AI writing assistant, publish them, follow each other, and chat in real time. The repo merges two formerly separate repos, and each half still builds and deploys on its own:
+Codequill (renamed from BlogAI; the Java package `com.example.blogai`, the database name and browser storage keys such as `blogai-theme` keep the old name) is a blogging platform for IT writers: they write posts with an AI writing assistant, publish them, follow each other, and chat in real time. The repo merges two formerly separate repos, and each half still builds and deploys on its own:
 
 - `Backend/`: Spring Boot 4.0.3 / Java 21 REST + STOMP WebSocket API, PostgreSQL 16, Flyway. Package root `com.example.blogai`.
 - `Frontend/`: React 19 + TypeScript + Vite 8 SPA, Tailwind v4, shadcn (base-nova style), Zustand, TipTap editor.
@@ -138,4 +138,4 @@ Conventions you'll see everywhere:
 - Styling: Tailwind v4 through `@tailwindcss/vite`, class-based dark mode (`@custom-variant dark`). The look is a minimal, reading-first design (Figma file "BlogAI Redesign"): Source Serif 4 for titles and article text, Inter for the UI, one green accent (`brand`) for actions and AI. Toasts use `sonner`.
   - Colours are semantic tokens defined once in `src/index.css` (light and `.dark`) and used through Tailwind names: `bg-background`, `bg-surface`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-danger`… Don't hard-code hex values in components.
   - Building blocks in `@layer components`: `.btn` + `.btn-primary|brand|outline|outline-strong|ghost|danger` (+ `.btn-sm|lg`), `.icon-btn`, `.input`/`.field`/`.field-error`, `.chip`/`.chip-active`, `.panel`, `.tabs`/`.tab` (state via `aria-selected`/`aria-current`), `.eyebrow`. `.prose-content` styles published HTML and the TipTap editor.
-  - Shared components: `shared/components/common/{Avatar,Logo,LoadingSpinner}`; blog lists use `features/blog/components/{BlogListItem,BlogCard,BlogCardMini}` and `features/blog/utils/blogFormat.ts`; sign-in pages use `features/auth/components/AuthShell`.
+  - Shared components: `shared/components/common/{Avatar,Logo,LoadingSpinner}` (`Logo` exports the ink-drop-on-stack `LogoMark`, kept in sync with `public/favicon.svg`; the tile colour is the `--logo-tile` token); blog lists use `features/blog/components/{BlogListItem,BlogCard,BlogCardMini}` and `features/blog/utils/blogFormat.ts`; sign-in pages use `features/auth/components/AuthShell`.
