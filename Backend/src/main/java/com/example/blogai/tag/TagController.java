@@ -1,5 +1,7 @@
 package com.example.blogai.tag;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import com.example.blogai.common.response.ApiResponse;
 import com.example.blogai.tag.dto.AddTagRequest;
 import com.example.blogai.tag.dto.TagResponse;
@@ -27,6 +29,8 @@ public class TagController {
                 .build();
     }
 
+    /** Tags are a curated list: only admins may add them (audit M-11). */
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ApiResponse<TagResponse> addNewTag(@RequestBody @Valid AddTagRequest request){
         return ApiResponse.<TagResponse>builder()
