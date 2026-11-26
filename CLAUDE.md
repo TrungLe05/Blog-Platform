@@ -31,10 +31,15 @@ BlogAI is a blogging platform for IT writers: they write posts with an AI writin
 docker compose up -d db                # (repo root) Postgres :5432 admin/admin db BlogAI; add pgadmin for :8081
 ./mvnw spring-boot:run                 # dev profile, http://localhost:8082/api/v1, Swagger at /api/v1/swagger-ui
 ./mvnw clean package -DskipTests       # what the Dockerfile runs
-./mvnw test -DargLine="-Duser.timezone=UTC"   # only test is contextLoads (needs DB + env vars)
-./mvnw test -Dtest=BlogAiApplicationTests#contextLoads -DargLine="-Duser.timezone=UTC"
+./mvnw test                            # unit + MockMvc integration tests (needs DB + env vars)
+./mvnw test -Dtest=AuditRegressionFlowTest   # one class; -Dtest=Class#method for one test
 ```
-Tests need `-Duser.timezone=UTC` on machines set to `Asia/Saigon`: Postgres 16 rejects that zone name, and tests don't go through `main()`, which is where the app sets UTC. The context starts with dummy values for all env vars; Cloudinary only logs a failed ping.
+Surefire runs tests with `-Duser.timezone=UTC` (set in `pom.xml`), because Postgres 16 rejects the `Asia/Saigon` zone name and tests don't go through `main()`, which is where the app sets UTC. The context starts with dummy values for all env vars; Cloudinary only logs a failed ping.
+
+Test layout:
+- Plain Mockito unit tests: `*ServiceTest`, `BlogHtmlSanitizerTest`, `TotpServiceTest`.
+- `@SpringBootTest` + MockMvc flows that need Postgres: `AuthSessionFlowTest`, `AuditRegressionFlowTest`.
+- Each regression test names the audit ID it covers.
 
 Spring does not read `.env` by itself. The IntelliJ run config (`Backend/.run/BlogAIApplication.run.xml`) loads `$PROJECT_DIR$/.env` through the EnvFile option. From a shell, export the variables first: `JWT_SECRET`, `OPENROUTER_API_KEY`, `CLOUDINARY_CLOUD_NAME`/`_API_KEY`/`_API_SECRET`, `GOOGLE_CLIENT_ID`/`_SECRET`, `GITHUB_CLIENT_ID_DEV`/`GITHUB_CLIENT_SECRET_DEV`, and optionally `FRONTEND_URL` (default `http://localhost:5173`).
 
@@ -71,15 +76,23 @@ Conventions you'll see everywhere:
 - Classes use `@RequiredArgsConstructor` + `@FieldDefaults(level = PRIVATE, makeFinal = true)`. Fields injected with `@Value` need `@NonFinal`.
 - Controllers return `ApiResponse.<T>builder().result(...).build()` (`{code, message, result}`). Mappings omit `/api/v1`, which is `server.servlet.context-path`.
 - The current user comes from `@AuthenticationPrincipal User user`. `User` implements `UserDetails`, and `getUsername()` returns the UUID string, not the email.
-- Errors: `throw new AppException(ErrorCode.X)`. `GlobalExceptionHandler` always answers **HTTP 400** with the error's numeric code; it ignores `ErrorCode.httpStatus`. Bean-validation messages must be `ErrorCode` enum names, because the handler calls `ErrorCode.valueOf(defaultMessage)`.
-- Schema changes go in a new `src/main/resources/db/migration/V{n+1}__*.sql`. Dev runs Hibernate `ddl-auto: validate`, so entities must match the migrations. Prod uses `update` with `validate-on-migrate: false`.
+- Errors: `throw new AppException(ErrorCode.X)`. `GlobalExceptionHandler` answers with the code's own `httpStatus` and a `{code, message}` body.
+  - **401 means "session invalid"**: the frontend refreshes the token on 401, so use 400/403 for business errors such as a wrong current password.
+  - Bean-validation messages should be `ErrorCode` enum names; unknown messages fall back to `INVALID_REQUEST`.
+  - `@PreAuthorize` denials return 403; unexpected exceptions return 500 and are logged.
+- Schema changes go in a new `src/main/resources/db/migration/V{n+1}__*.sql`. Dev runs Hibernate `ddl-auto: validate`, so entities must match the migrations. Prod also uses `validate` (still with `validate-on-migrate: false`).
 - Both Jackson 2 (`com.fasterxml`) and Jackson 3 (`tools.jackson`, used in `AIProviderService`) are on the classpath. Check which one a file imports before editing.
 - The project is pure Java; the unused Kotlin plugin and dependencies were removed. Lombok must stay ahead of MapStruct in `annotationProcessorPaths`, and both paths carry explicit versions.
 
 ### Auth
 - Tokens are HS256 JWTs minted by `JwtService` with Nimbus. A `tokenType` claim (`ACCESS` | `REFRESH` | `TEMP_2FA`) separates them, and every verify also checks the `invalidated_tokens` blacklist (filled on logout).
 - `JwtAuthFilter` (placed before `UsernamePasswordAuthenticationFilter`) accepts only `ACCESS` tokens, loads the `User` and sets it as principal. The `oauth2ResourceServer` config is commented out. `PUBLIC_ENDPOINTS` lives in `SecurityConfig`.
-- Local login with 2FA enabled returns a `tempToken`. The client then calls `/auth/login/verify-otp` (TOTP through `TotpService`; `RecoveryCodeService` handles recovery codes).
+- Login with 2FA enabled, local or OAuth2, returns a `tempToken`; OAuth2's `/auth/oauth2/exchange` answers `{require2FA, tempToken}`. The client then calls `/auth/login/verify-otp`.
+  - The temp token is valid for 300s, is single-use, and is revoked after 5 wrong codes.
+  - `TotpService.verifyAndConsume` accepts ±1 time step and stores `users.totp_last_used_step`, so codes can't be replayed. Use it for every OTP check.
+  - `RecoveryCodeService` handles recovery codes.
+- Login failures always return `INVALID_CREDENTIALS`; don't reveal whether the email exists.
+- Admin-only endpoints use `@PreAuthorize("hasRole('ADMIN')")` (`@EnableMethodSecurity` is on). Currently that is `GET /users` and `POST /tags`.
 - OAuth2 (Google/GitHub): `CustomOAuth2UserService` upserts the user. `OAuth2AuthenticationSuccessHandler` stores the tokens in the in-memory, single-use, 30s `OAuthExchangeStore` and redirects to `{FRONTEND_URL}/oauth2/callback?code=…`. The frontend exchanges the code at `POST /auth/oauth2/exchange`, which returns the access token in the body and sets the refresh token as an httpOnly `SameSite=None` cookie.
 - The refresh token never appears in a response body. Every login path (login, verify-otp, OAuth2 exchange, refresh) writes it to the httpOnly cookie through `auth.RefreshTokenCookie`, and `POST /auth/refresh-token` rotates it. `POST /auth/logout` is public and never fails: it blacklists whichever access/refresh tokens it receives and clears the cookie.
 - Unauthenticated API calls get JSON `401` (code 1002) from the entry point in `SecurityConfig`, not a 302 to the OAuth login page; the axios interceptor relies on that 401 to refresh. `PUBLIC_ENDPOINTS` lists each public `/auth/...` path explicitly.
@@ -103,8 +116,13 @@ Conventions you'll see everywhere:
   - `/queue/messages` carries `ChatMessagePayload` with type `NEW_MESSAGE | TYPING | STOP_TYPING | READ`.
   - `/queue/notifications` carries `NotificationPayload` with type `FOLLOW | CHAT_UNLOCKED | CHAT_SETUP_FAILED | NEW_MESSAGE`.
 - Sending a message is plain HTTP (`POST /messages/{conversationId}`). `MessageService` saves it, then pushes to the receiver. Only typing indicators come in over STOMP (`/app/typing` → `TypingController`).
-- Chat needs a **mutual follow**. When `FollowService.follow` detects one, it registers an `afterCommit` hook that calls `AsyncConversationService.createConversationAndNotify` (`@Async`; `@EnableAsync` is set on the application class). That method creates the conversation and sends `CHAT_UNLOCKED` to both users.
-- Message history uses cursor pagination (`?limit=&before=`). Chat uploads go to Cloudinary, and `/messages/download` only proxies URLs on the allowed Cloudinary domain.
+- Chat needs a **mutual follow**, checked both when opening a conversation and on every send.
+  - When `FollowService.follow` detects a mutual follow, it registers an `afterCommit` hook that calls `AsyncConversationService.createConversationAndNotify` (`@Async`; `@EnableAsync` is set on the application class). That method creates the conversation and sends `CHAT_UNLOCKED` to both users.
+  - `ConversationService.createIfNotExists` is race-safe: the insert runs in a `REQUIRES_NEW` transaction, and a unique-index conflict re-reads the existing row.
+- All per-conversation endpoints go through `MessageService.requireParticipant`: read, mark read, upload, and typing. The typing receiver is derived on the server.
+- Attachments must start with `MessageService.cloudinaryPrefix()` (our cloud). Uploads accept only the extensions the UI offers, and no SVG.
+- Message history uses cursor pagination (`?limit=&before=`, limit capped at 100). `/messages/download` streams files from our cloud only.
+- STOMP CONNECT without a valid ACCESS token is rejected. Frontend `websocketStore.connect(token)` reconnects when the token changes.
 
 ## Frontend architecture
 
