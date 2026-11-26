@@ -67,7 +67,7 @@ export function ProfileContent({ onEditBlog }: ProfileContentProps) {
         setFollowers(followers.data.result);
         setFollowing(following.data.result);
       } catch (e) {
-        console.log("error: ", e);
+        console.error(e);
         toast.error(extractApiError(e));
       }
     };

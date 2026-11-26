@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-/* ── Brutal Toggle Switch ──────────────────────────── */
-function BrutalToggle({
+/* ── Labeled toggle row (settings/controls/BrutalToggle is the bare switch) ── */
+function ToggleRow({
   defaultOn = false,
   label,
 }: {
@@ -48,4 +48,4 @@ function BrutalToggle({
   );
 }
 
-export default BrutalToggle;
+export default ToggleRow;

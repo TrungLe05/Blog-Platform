@@ -1,5 +1,5 @@
 import { Edit3, Check, Bell } from "lucide-react";
-import BrutalToggle from "./BrutalToggle";
+import ToggleRow from "./ToggleRow";
 
 interface ProfileSettingsFormProps {
   form: { fullName: string; email: string; avatarUrl: string };
@@ -118,10 +118,10 @@ function ProfileSettingsForm({
           >
             <Bell size={13} /> Preferences
           </p>
-          <BrutalToggle defaultOn label="Email Notifications" />
-          <BrutalToggle defaultOn label="Post Likes" />
-          <BrutalToggle defaultOn label="Comments" />
-          <BrutalToggle label="Weekly Digest" />
+          <ToggleRow defaultOn label="Email Notifications" />
+          <ToggleRow defaultOn label="Post Likes" />
+          <ToggleRow defaultOn label="Comments" />
+          <ToggleRow label="Weekly Digest" />
         </div>
       </div>
     </div>
