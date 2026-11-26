@@ -23,15 +23,16 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 """)
     Optional<Message> findLastMessage(@Param("convId") UUID convId);
 
+    /**
+     * Messages from the other participant that this user hasn't read. Uses is_read, which
+     * markAsRead maintains; the old version compared against ConversationParticipant.lastReadAt,
+     * which nothing ever wrote, so it always returned 0 (audit M-3).
+     */
     @Query("""
     SELECT COUNT(m) FROM Message m
     WHERE m.conversation.id = :convId
-    AND m.sender.id != :userId
-    AND m.createdAt > (
-        SELECT cp.lastReadAt FROM ConversationParticipant cp
-        WHERE cp.conversation.id = :convId
-        AND cp.user.id = :userId
-    )
+    AND m.sender.id <> :userId
+    AND m.isRead = false
 """)
     int countUnread(@Param("convId") UUID convId, @Param("userId") UUID userId);
 

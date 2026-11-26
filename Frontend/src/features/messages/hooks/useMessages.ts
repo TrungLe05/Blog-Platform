@@ -12,17 +12,21 @@ export function useMessages() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   const oldestCreatedAt = useRef<string | null>(null);
+  // Conversation whose messages we're showing; responses for any other one are stale (audit M-13)
+  const activeConvId = useRef<string | null>(null);
   const isLoadingMoreRef = useRef(false);
   const prevMessageCountRef = useRef(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const loadMessages = async (convId: string) => {
+    activeConvId.current = convId;
     oldestCreatedAt.current = null;
     prevMessageCountRef.current = 0;
     setHasMore(true);
     setMessages([]);
 
     const { data } = await messageApi.getMessages(convId);
+    if (activeConvId.current !== convId) return; // user already switched conversation
     const msgs: MessageResponse[] = data.result;
     setMessages(msgs);
 
@@ -49,6 +53,7 @@ export function useMessages() {
           convId,
           oldestCreatedAt.current,
         );
+        if (activeConvId.current !== convId) return;
         const older: MessageResponse[] = data.result;
 
         if (older.length === 0 || older.length < PAGE_SIZE) setHasMore(false);
