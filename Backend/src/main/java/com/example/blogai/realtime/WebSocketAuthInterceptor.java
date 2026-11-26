@@ -1,14 +1,15 @@
 package com.example.blogai.realtime;
 
-import com.example.blogai.common.exception.AppException;
 import com.example.blogai.security.jwt.JwtService;
 import com.example.blogai.user.UserRepository;
+import com.example.blogai.user.entity.User;
 
 import com.nimbusds.jwt.JWTClaimsSet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
@@ -35,48 +36,32 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         if (accessor == null) return message;
 
         if (StompCommand.CONNECT.equals(accessor.getCommand())) {
-            log.info("=== WS CONNECT RECEIVED ===");
-
-            String token = accessor.getFirstNativeHeader("Authorization");
-            log.info("=== TOKEN HEADER: {} ===", token != null ? token.substring(0, 20) + "..." : "NULL");
-
-            if (token != null && token.startsWith("Bearer ")) {
-                token = token.substring(7);
-                try {
-                    JWTClaimsSet claims = jwtService.verifyToken(token);
-                    log.info("=== TOKEN VERIFIED, subject: {} ===", claims.getSubject());
-
-                    String tokenType = claims.getStringClaim("tokenType");
-                    log.info("=== TOKEN TYPE: {} ===", tokenType);
-
-                    if (!"ACCESS".equals(tokenType)) {
-                        log.warn("=== REJECTED: not ACCESS token ===");
-                        throw new AppException(null);
-                    }
-
-                    UUID userId = UUID.fromString(claims.getSubject());
-                    var userOpt = userRepository.findById(userId);
-                    log.info("=== USER FOUND: {} ===", userOpt.isPresent());
-
-                    userOpt.ifPresent(user -> {
-                        UsernamePasswordAuthenticationToken auth =
-                                new UsernamePasswordAuthenticationToken(
-                                        user, null,
-                                        List.of(new SimpleGrantedAuthority(
-                                                "ROLE_" + user.getRole().name()))
-                                );
-                        accessor.setUser(auth);
-                        log.info("=== PRINCIPAL SET: {} ===", auth.getName());
-                    });
-
-                } catch (Exception e) {
-                    log.warn("=== WS AUTH FAILED: {} ===", e.getMessage());
-                }
-            } else {
-                log.warn("=== NO BEARER TOKEN IN CONNECT FRAME ===");
-            }
+            // Reject the CONNECT outright when the token is missing or invalid; before, the
+            // connection was accepted anonymously and later frames failed with NPEs.
+            accessor.setUser(authenticate(accessor.getFirstNativeHeader("Authorization")));
         }
 
         return message;
+    }
+
+    private UsernamePasswordAuthenticationToken authenticate(String header) {
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new MessageDeliveryException("Missing bearer token");
+        }
+        try {
+            JWTClaimsSet claims = jwtService.verifyToken(header.substring(7));
+            if (!"ACCESS".equals(claims.getStringClaim("tokenType"))) {
+                throw new MessageDeliveryException("Not an access token");
+            }
+            User user = userRepository.findById(UUID.fromString(claims.getSubject()))
+                    .orElseThrow(() -> new MessageDeliveryException("Unknown user"));
+            return new UsernamePasswordAuthenticationToken(
+                    user, null, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
+        } catch (MessageDeliveryException e) {
+            throw e;
+        } catch (Exception e) {
+            log.debug("WS auth failed: {}", e.getMessage());
+            throw new MessageDeliveryException("Invalid token");
+        }
     }
 }

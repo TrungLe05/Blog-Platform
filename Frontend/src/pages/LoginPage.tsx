@@ -18,7 +18,6 @@ function LoginPage() {
 
     try {
       const res = await authApi.login({ email, password });
-      console.log(res.data);
 
       if (res.data.result.require2FA) {
         // localStorage.setItem("temp-token", res.data.result.tempToken);

@@ -85,7 +85,7 @@ function RegisterPage() {
       }
     } catch (e) {
       toast.error("Đã có lỗi xảy ra");
-      console.log("Error: ", e);
+      console.error(e);
     }
   };
 

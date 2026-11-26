@@ -1,17 +1,15 @@
 package com.example.blogai.user;
 
-import com.example.blogai.auth.dto.RegisterRequest;
 import com.example.blogai.common.response.ApiResponse;
 import com.example.blogai.common.response.PagedResponse;
 import com.example.blogai.user.dto.UserResponse;
 import com.example.blogai.user.entity.User;
 
-import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
@@ -23,22 +21,19 @@ import java.util.UUID;
 public class UserController {
     UserService userService;
 
-    @PostMapping("/register")
-    public ApiResponse<UserResponse> createUser (@RequestBody @Valid RegisterRequest request) {
-        return ApiResponse.<UserResponse>builder()
-                .result(userService.createUser(request))
-                .build();
-
-    }
+    // Registration lives in POST /auth/register (the old duplicate /users/register is gone).
 
     @GetMapping("/{userId}")
-    public ApiResponse<UserResponse> getUser(@PathVariable UUID userId, @AuthenticationPrincipal Jwt jwt) throws Exception {
+    public ApiResponse<UserResponse> getUser(@PathVariable UUID userId, @AuthenticationPrincipal User currentUser) {
+        // principal is our User entity (set by JwtAuthFilter), not a Spring Jwt — that was always null (audit H-8)
         return ApiResponse.<UserResponse>builder()
-                .result(userService.getUser(userId, UUID.fromString(jwt.getSubject())))
+                .result(userService.getUser(userId, currentUser.getId()))
                 .build();
     }
 
 
+    /** Full user list with emails: admin only (audit M-11). */
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public ApiResponse<List<UserResponse>> getAllUser(){
         return ApiResponse.<List<UserResponse>>builder()

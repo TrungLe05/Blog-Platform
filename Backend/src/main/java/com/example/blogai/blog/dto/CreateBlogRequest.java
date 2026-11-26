@@ -20,7 +20,7 @@ public class CreateBlogRequest {
 
     String summary;
 
-    @NotNull(message = "BLOG_COVER_IMAGE_REQUIRED")
+    // optional for drafts; BlogService requires it when publishing
     @ValidImage(maxSizeMB = 5, allowedTypes = {"image/jpeg", "image/png", "image/webp"})
     MultipartFile coverImageUrl;
 

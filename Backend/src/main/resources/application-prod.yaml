@@ -12,7 +12,8 @@ spring:
         sslmode: require
   jpa:
     hibernate:
-      ddl-auto: update
+      # Flyway owns the schema; Hibernate only checks it matches (was update, audit M-14)
+      ddl-auto: validate
   flyway:
     enabled: true
     baseline-on-migrate: true

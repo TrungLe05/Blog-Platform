@@ -54,6 +54,13 @@ public class AuthController {
             throw new AppException(ErrorCode.CODE_EXPIRED);
         }
 
+        if (entry.requires2FA()) {
+            // no session yet: the client continues at /auth/login/verify-otp with this temp token
+            return ApiResponse.<Map<String, String>>builder()
+                    .result(Map.of("require2FA", "true", "tempToken", entry.tempToken()))
+                    .build();
+        }
+
         refreshTokenCookie.write(response, entry.refreshToken());
 
         // accessToken trả qua response body — không qua URL, không qua log.
@@ -62,7 +69,7 @@ public class AuthController {
                 .build();
     }
     @PostMapping("/register")
-    public ApiResponse<UserResponse> register(@RequestBody RegisterRequest request){
+    public ApiResponse<UserResponse> register(@RequestBody @Valid RegisterRequest request){
         return ApiResponse.<UserResponse>builder()
                 .result(authService.register(request))
                 .build();

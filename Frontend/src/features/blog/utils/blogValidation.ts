@@ -7,6 +7,8 @@ export function validateCreateBlog(data: {
   summary: string;
   coverImage: File | null;
   tags: string[];
+  /** Drafts may be saved without a cover; publishing requires one. */
+  requireCover?: boolean;
 }): ValidationError[] {
   const errors: ValidationError[] = [];
 
@@ -20,7 +22,8 @@ export function validateCreateBlog(data: {
     errors.push({ field: "tags", message: "At least one tag is required" });
 
   if (!data.coverImage) {
-    errors.push({ field: "coverImage", message: "Cover image is required" });
+    if (data.requireCover ?? true)
+      errors.push({ field: "coverImage", message: "Cover image is required" });
   } else {
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(data.coverImage.type)

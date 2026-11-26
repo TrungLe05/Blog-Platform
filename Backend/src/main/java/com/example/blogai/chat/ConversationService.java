@@ -15,9 +15,11 @@ import com.example.blogai.user.entity.User;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,6 +34,7 @@ public class ConversationService {
     FollowRepository followRepository;
     UserMapper userMapper;
     UserRepository userRepository;
+    PlatformTransactionManager transactionManager;
 
     public ConversationResponse openConversation(UUID currentUserId, UUID targetUserId) {
         boolean aFollowB = followRepository.existsByFollowerIdAndFollowingId(currentUserId, targetUserId);
@@ -41,16 +44,24 @@ public class ConversationService {
             throw new AppException(ErrorCode.CHAT_NOT_ALLOWED);
         }
 
-        return conversationRepository
-                .findByParticipants(currentUserId, targetUserId)
-                .map(conv -> toResponse(conv, currentUserId))
-                .orElseGet(() -> toResponse(createConversation(currentUserId, targetUserId), currentUserId));
+        return toResponse(createIfNotExists(currentUserId, targetUserId), currentUserId);
     }
-    @Transactional
+
+    /**
+     * Find or create the conversation of two users. The follow-back hook (async) and a client
+     * calling /conversations/open can race here; the loser hits the unique index on the pair,
+     * so the insert runs in its own transaction and a conflict means "use the one just created".
+     */
     public Conversation createIfNotExists(UUID userA, UUID userB) {
-        return conversationRepository
-                .findByParticipants(userA, userB)
-                .orElseGet(() -> createConversation(userA, userB));
+        return conversationRepository.findByParticipants(userA, userB).orElseGet(() -> {
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            try {
+                return tx.execute(status -> createConversation(userA, userB));
+            } catch (DataIntegrityViolationException e) {
+                return conversationRepository.findByParticipants(userA, userB).orElseThrow(() -> e);
+            }
+        });
     }
     private Conversation createConversation(UUID userA, UUID userB) {
         User a = userRepository.findById(userA).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));

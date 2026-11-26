@@ -45,7 +45,7 @@ export function useExplore() {
         setGroupTrending(trendingRes.data.result);
       } catch (e) {
         toast.error("Failed to fetch data");
-        console.log(extractApiError(e));
+        console.error(extractApiError(e));
       } finally {
         setLoading(false);
       }

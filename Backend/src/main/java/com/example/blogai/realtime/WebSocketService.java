@@ -17,7 +17,7 @@ import java.util.UUID;
 public class WebSocketService {
     SimpMessagingTemplate messageTemplate;
     public void sendToUser(UUID userId, String destination, Object payload) {
-        log.info("=== SENDING TO USER: {} | destination: {} ===", userId.toString(), destination);
+        log.debug("WS send to {} {}", userId, destination);
         messageTemplate.convertAndSendToUser(
                 userId.toString(),
                 destination,

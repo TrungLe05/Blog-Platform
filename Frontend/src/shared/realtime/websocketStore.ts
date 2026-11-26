@@ -4,6 +4,8 @@ import { Client } from "@stomp/stompjs";
 import SockJS from "sockjs-client";
 
 let stompClient: Client | null = null;
+// Token the current client authenticated with; a new token (after refresh/login) reconnects.
+let connectedToken: string | null = null;
 
 export interface ChatMessagePayload {
   type: "NEW_MESSAGE" | "TYPING" | "STOP_TYPING" | "READ";
@@ -57,13 +59,11 @@ const useWebSocketStore = create<WebSocketStore>((set) => ({
   chatMessageQueue: [],
   currentConversationId: null,
 
-  connect: (token, userId) => {
-    if (stompClient?.active) {
-      console.log("=== ALREADY CONNECTED, SKIP ===");
-      return;
-    }
-
-    console.log("=== CREATING WS CLIENT ===", userId);
+  connect: (token) => {
+    if (stompClient?.active && connectedToken === token) return;
+    // The server rejects CONNECT frames with an expired token, so a refreshed token needs a new client
+    stompClient?.deactivate();
+    connectedToken = token;
 
     stompClient = new Client({
       webSocketFactory: () =>
@@ -72,7 +72,6 @@ const useWebSocketStore = create<WebSocketStore>((set) => ({
       reconnectDelay: 5000,
 
       onConnect: () => {
-        console.log("=== ON CONNECT FIRED ===", userId);
         set({ isConnected: true });
 
         // ── Notification channel ──────────────────────────────────────────
@@ -124,7 +123,6 @@ const useWebSocketStore = create<WebSocketStore>((set) => ({
         // ── Chat message channel ──────────────────────────────────────────
         stompClient!.subscribe(`/user/queue/messages`, (msg) => {
           try {
-            console.log("=== CHAT MESSAGE RECEIVED ===", msg.body);
             const payload: ChatMessagePayload = JSON.parse(msg.body);
 
             set((state) => ({
@@ -142,7 +140,6 @@ const useWebSocketStore = create<WebSocketStore>((set) => ({
       },
 
       onDisconnect: () => {
-        console.log("=== DISCONNECTED ===");
         set({ isConnected: false });
       },
     });
@@ -153,6 +150,7 @@ const useWebSocketStore = create<WebSocketStore>((set) => ({
   disconnect: () => {
     stompClient?.deactivate();
     stompClient = null;
+    connectedToken = null;
     set({
       isConnected: false,
       notifications: [],

@@ -173,6 +173,9 @@ public class BlogService {
 
     @Transactional
     public BlogResponse savePublish(CreateBlogRequest request, String userId) {
+        if (request.getCoverImageUrl() == null || request.getCoverImageUrl().isEmpty()) {
+            throw new AppException(ErrorCode.BLOG_COVER_IMAGE_REQUIRED);
+        }
         return saveBlogFactory(request, userId, BlogStatus.PUBLISHED);
     }
 
@@ -303,6 +306,8 @@ public class BlogService {
     public BlogResponse publishBlog(UUID blogId, String currentUserId) {
         Blog blog = findOwnedBlog(blogId, currentUserId);
         if (BlogStatus.PUBLISHED.equals(blog.getStatus())) return null;
+        // drafts may be saved without a cover, published posts need one
+        if (blog.getCoverImageUrl() == null) throw new AppException(ErrorCode.BLOG_COVER_IMAGE_REQUIRED);
         blog.setStatus(BlogStatus.PUBLISHED);
         blogRepository.save(blog);
         return buildResponse(blog);
