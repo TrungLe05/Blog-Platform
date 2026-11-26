@@ -50,7 +50,9 @@ export const authApi = {
   disableWithRecovery: (data: RecoveryCodeRequest) =>
     axiosClient.post<ApiResponse<void>>("/2fa/disable-with-recovery", data),
   exchangeOAuthCode: (code: string) =>
-    axiosClient.post<ApiResponse<{ accessToken: string }>>(
+    axiosClient.post<
+      ApiResponse<{ accessToken?: string; require2FA?: "true"; tempToken?: string }>
+    >(
       "/auth/oauth2/exchange",
       { code },
     ),

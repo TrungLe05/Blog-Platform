@@ -37,7 +37,7 @@ public class TwoFactorService {
         }
 
         String secret     = totpService.generateSecret();
-        String otpAuthUri = totpService.buildOtpauthUri(user.getEmail(), secret);
+        String otpAuthUri = totpService.buildOtpAuthUri(user.getEmail(), secret);
         String qrBase64   = totpService.generateQrBase64(otpAuthUri);
 
         user.setTotpSecret(secret);
@@ -56,7 +56,7 @@ public class TwoFactorService {
         if (user.getTotpSecret() == null) {
             throw new AppException(ErrorCode.TOTP_NOT_SETUP);
         }
-        if (!totpService.verifyCode(user.getTotpSecret(), otpCode)) {
+        if (!totpService.verifyAndConsume(user, otpCode)) {
             throw new AppException(ErrorCode.INVALID_OTP);
         }
 
@@ -66,7 +66,7 @@ public class TwoFactorService {
         // Generate recovery codes và return for user save it
         List<String> recoveryCodes = recoveryCodeService.generateRecoveryCodes(user);
 
-        log.info("recovery code generated: {}", recoveryCodes.toString());
+        log.info("Generated {} recovery codes for user {}", recoveryCodes.size(), user.getId());
         return TwoFAConfirmResponse.builder()
                 .recoveryCodes(recoveryCodes)
                 .build();
@@ -81,7 +81,7 @@ public class TwoFactorService {
         if (!user.isTotpVerified()) {
             throw new AppException(ErrorCode.TOTP_NOT_ENABLED);
         }
-        if (!totpService.verifyCode(user.getTotpSecret(), otpCode)) {
+        if (!totpService.verifyAndConsume(user, otpCode)) {
             throw new AppException(ErrorCode.INVALID_OTP);
         }
 

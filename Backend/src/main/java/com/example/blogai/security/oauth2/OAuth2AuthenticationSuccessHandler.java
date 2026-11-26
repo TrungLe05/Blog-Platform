@@ -51,13 +51,12 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
         User user = userRepository.findByEmail(email).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
-        String accessToken = jwtService.generateToken(user);
-        String refreshToken = jwtService.generateRefreshToken(user);
-
-        // Không redirect JWT thật qua URL nữa — chỉ tạo 1 mã tạm, dùng một lần,
-        // sống 30s. Frontend sẽ gọi POST /api/v1/auth/oauth2/exchange để đổi
-        // mã này lấy accessToken thật qua response body.
-        String exchangeCode = oAuthExchangeStore.create(accessToken, refreshToken);
+        // Không redirect JWT thật qua URL — chỉ tạo 1 mã tạm, dùng một lần, sống 30s.
+        // Frontend gọi POST /api/v1/auth/oauth2/exchange để đổi mã lấy token qua body.
+        // User đã bật 2FA chỉ nhận temp token và phải nhập OTP như login thường (audit H-7).
+        String exchangeCode = user.isTotpVerified()
+                ? oAuthExchangeStore.createFor2FA(jwtService.generateTempToken(user))
+                : oAuthExchangeStore.create(jwtService.generateToken(user), jwtService.generateRefreshToken(user));
 
         response.sendRedirect(frontendUrl + "/oauth2/callback?code=" + exchangeCode);
     }

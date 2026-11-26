@@ -39,7 +39,8 @@ jwt:
   secret: ${JWT_SECRET}
   expiration: 3600
   refresh-expiration: 604800
-  temp-expiration: 30000
+  # seconds; the 2FA temp token only bridges password -> OTP (was 30000 = 8.3h, audit H-7)
+  temp-expiration: 300
 
 openrouter:
   api:

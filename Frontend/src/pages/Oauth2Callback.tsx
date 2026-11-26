@@ -19,7 +19,6 @@ const OAuth2Callback = () => {
     hasRun.current = true;
 
     const code = searchParams.get("code");
-    console.log(code);
     if (!code) {
       navigate("/login", { replace: true });
       return;
@@ -30,10 +29,14 @@ const OAuth2Callback = () => {
     authApi
       .exchangeOAuthCode(code)
       .then(({ data }) => {
-        const accessToken = data.result.accessToken;
-        console.log(accessToken);
+        // Account has 2FA enabled: finish login on the OTP page, like a password login
+        if (data.result.require2FA && data.result.tempToken) {
+          auth.setAuth("", data.result.tempToken, null);
+          navigate("/auth/2fa-verify-otp-code", { replace: true });
+          return;
+        }
+        const accessToken = data.result.accessToken ?? "";
         auth.setAuth(accessToken, "", null);
-        console.log(auth.accessToken);
         return userApi.getMe().then((res) => {
           auth.setAuth(accessToken, "", res.data.result);
           navigate("/dashboard", { replace: true });
