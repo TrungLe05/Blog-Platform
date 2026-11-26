@@ -6,7 +6,15 @@ import ImageExt from "@tiptap/extension-image";
 import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
 import LinkExt from "@tiptap/extension-link";
-import { useEffect, useRef } from "react";
+import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+import Youtube from "@tiptap/extension-youtube";
+import { ReactNodeViewRenderer } from "@tiptap/react";
+import { toast } from "sonner";
+import { lowlight } from "@/features/editor/lib/codeLanguages";
+import { isYoutubeEmbedCode, parseVideoInput } from "@/features/editor/lib/videoEmbed";
+import { CodeBlockView } from "./CodeBlockView";
+import { LinkDialog, VideoDialog } from "./EditorInsertDialogs";
+import { useEffect, useRef, useState } from "react";
 import { useAIToolbar } from "@/features/editor/hooks/useAIToolbar";
 import { AIFloatingToolbar } from "./AIFloatingToolbar";
 import { AIResultPanel } from "./AIResultPanel";
@@ -27,8 +35,10 @@ import {
   AlignRight,
   Undo,
   Redo,
-  Minus,
+  Ellipsis,
   AlignJustify,
+  SquareCode,
+  Video,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 
@@ -37,11 +47,21 @@ interface RichEditorProps {
   onChange: (html: string) => void;
 }
 
+/**
+ * Starts a command chain outside any code block: a divider or video inserted while the cursor is in
+ * code would otherwise split the block in two. exitCode moves to a new paragraph after the block.
+ */
+function leaveCodeBlock(editor: Editor) {
+  const chain = editor.chain().focus();
+  return editor.isActive("codeBlock") ? chain.exitCode() : chain;
+}
+
 // ── Toolbar buttons config ────────────────────────────────────────
 function buildToolbarButtons(
   editor: Editor,
   onImageClick: () => void,
   onLinkClick: () => void,
+  onVideoClick: () => void,
 ) {
   return [
     {
@@ -109,6 +129,12 @@ function buildToolbarButtons(
           active: editor.isActive("orderedList"),
         },
         {
+          icon: <SquareCode size={14} />,
+          title: "Code block",
+          onClick: () => editor.chain().focus().toggleCodeBlock().run(),
+          active: editor.isActive("codeBlock"),
+        },
+        {
           icon: <Quote size={14} />,
           title: "Blockquote",
           onClick: () => editor.chain().focus().toggleBlockquote().run(),
@@ -161,9 +187,15 @@ function buildToolbarButtons(
           active: false,
         },
         {
-          icon: <Minus size={14} />,
-          title: "Divider",
-          onClick: () => editor.chain().focus().setHorizontalRule().run(),
+          icon: <Video size={14} />,
+          title: "Embed YouTube video",
+          onClick: onVideoClick,
+          active: false,
+        },
+        {
+          icon: <Ellipsis size={14} />,
+          title: "Section break (· · ·)",
+          onClick: () => leaveCodeBlock(editor).setHorizontalRule().run(),
           active: false,
         },
       ],
@@ -206,10 +238,10 @@ function ToolbarBtn({
     <button
       type="button"
       title={title}
-      onMouseDown={(e) => {
-        e.preventDefault();
-        onClick();
-      }}
+      // mousedown is cancelled so the editor keeps its selection; the action runs on click, after
+      // the pointer is released (a dialog opened on mousedown would see the release as an outside click)
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
       aria-label={title}
       aria-pressed={active}
       className={`rich-toolbar-btn flex shrink-0 items-center justify-center rounded-md transition-colors ${
@@ -226,7 +258,7 @@ function Separator({ vertical }: { vertical: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={`shrink-0 bg-border ${vertical ? "mx-auto my-1 h-px w-3/5" : "mx-1.5 h-5 w-px"}`}
+      className={`shrink-0 bg-border ${vertical ? "mx-auto my-1 h-px w-3/5" : "mx-1 h-5 w-px"}`}
     />
   );
 }
@@ -235,10 +267,18 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const editorWrapperRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<Editor | null>(null);
 
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      // The plain code block is replaced by the highlighted one below
+      StarterKit.configure({ codeBlock: false }),
+      CodeBlockLowlight.extend({
+        addNodeView() {
+          return ReactNodeViewRenderer(CodeBlockView);
+        },
+      }).configure({ lowlight, defaultLanguage: "plaintext" }),
+      Youtube.configure({ nocookie: true, modestBranding: true, width: 640, height: 360 }),
       UnderlineExt,
       ImageExt.configure({ inline: false, allowBase64: true }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
@@ -247,7 +287,22 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
     ],
     content,
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
+    editorProps: {
+      // YouTube's "Embed" code pasted as text becomes a video (plain YouTube links are handled by the extension)
+      handlePaste: (_view, event) => {
+        const text = event.clipboardData?.getData("text/plain") ?? "";
+        const target = editorRef.current;
+        if (!target || !isYoutubeEmbedCode(text)) return false;
+        const video = parseVideoInput(text);
+        if (!video) return false;
+        return leaveCodeBlock(target).setYoutubeVideo(video).run();
+      },
+    },
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   // ── AI Toolbar cho content ──
   const contentAI = useAIToolbar({
@@ -272,6 +327,13 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
     }
   }, [content]);
 
+  const [videoOpen, setVideoOpen] = useState(false);
+  const [link, setLinkState] = useState<{ open: boolean; url: string; hasSelection: boolean }>({
+    open: false,
+    url: "",
+    hasSelection: false,
+  });
+
   if (!editor) return null;
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -291,15 +353,45 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
   };
 
   const setLink = () => {
-    const url = window.prompt("Enter URL:");
-    if (url) editor.chain().focus().setLink({ href: url }).run();
+    setLinkState({
+      open: true,
+      url: (editor.getAttributes("link").href as string | undefined) ?? "",
+      hasSelection: !editor.state.selection.empty || editor.isActive("link"),
+    });
+  };
+
+  const applyLink = (href: string, text?: string) => {
+    if (!link.hasSelection) {
+      // nothing selected: insert the text (or the URL itself) already linked
+      editor
+        .chain()
+        .focus()
+        .insertContent({ type: "text", text: text ?? href, marks: [{ type: "link", attrs: { href } }] })
+        .run();
+    } else {
+      editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+    }
+    setLinkState((l) => ({ ...l, open: false }));
+  };
+
+  const removeLink = () => {
+    editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    setLinkState((l) => ({ ...l, open: false }));
   };
 
   const openImagePicker = () => fileInputRef.current?.click();
 
+  const embedVideo = () => setVideoOpen(true);
+
+  const insertVideo = (video: { src: string; start?: number }) => {
+    const ok = leaveCodeBlock(editor).setYoutubeVideo(video).run();
+    if (!ok) toast.error("Only YouTube links or YouTube embed code can be embedded");
+    else setVideoOpen(false);
+  };
+
   // openImagePicker only reads the ref when a toolbar button is clicked, never during render
   // eslint-disable-next-line react-hooks/refs
-  const groups = buildToolbarButtons(editor, openImagePicker, setLink);
+  const groups = buildToolbarButtons(editor, openImagePicker, setLink, embedVideo);
 
   return (
     <div
@@ -311,10 +403,10 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
         ref={toolbarRef}
         role="toolbar"
         aria-label="Formatting"
-        className="rich-toolbar-scroll sticky top-0 z-10 mb-4 flex flex-nowrap items-center gap-0.5 overflow-x-auto border-y border-border bg-background py-1.5 sm:flex-wrap sm:overflow-visible"
+        className="rich-toolbar-scroll sticky top-0 z-10 mb-4 flex flex-nowrap items-center overflow-x-auto border-y border-border bg-background py-1"
       >
         {groups.map((group, gi) => (
-          <div key={group.group} className="flex items-center">
+          <div key={group.group} className="flex shrink-0 items-center">
             {group.items.map((btn) => (
               <ToolbarBtn
                 key={btn.title}
@@ -374,6 +466,16 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
           onDiscard={contentAI.discardResult}
         />
       )}
+
+      <VideoDialog open={videoOpen} onOpenChange={setVideoOpen} onInsert={insertVideo} />
+      <LinkDialog
+        open={link.open}
+        onOpenChange={(open) => setLinkState((l) => ({ ...l, open }))}
+        initialUrl={link.url}
+        hasSelection={link.hasSelection}
+        onApply={applyLink}
+        onRemove={removeLink}
+      />
     </div>
   );
 }
