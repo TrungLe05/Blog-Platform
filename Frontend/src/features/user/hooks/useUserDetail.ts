@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import blogApi from "@/features/blog/api/blogApi";
 import followApi from "@/features/user/api/followApi";
+import { userApi } from "@/features/user/api/userApi";
 import useAuthStore from "@/features/auth/stores/authStore";
 import { extractApiError } from "@/shared/api/apiError";
 import { User } from "@/features/user/types/user.types";
@@ -29,10 +30,14 @@ export function useUserDetail(userId: string | undefined) {
     const load = async () => {
       setIsLoading(true);
       try {
-        const { data } = await blogApi.getAllBlogPublishByUserId(userId);
-        const result = data.result.filter(Boolean);
-        setBlogs(result);
-        if (result.length > 0) setProfileUser(result[0].author);
+        // Profile comes from /users/{id}: deriving it from the first blog's author left
+        // the page empty for users without published posts.
+        const [userRes, blogsRes] = await Promise.all([
+          userApi.getUserById(userId),
+          blogApi.getAllBlogPublishByUserId(userId),
+        ]);
+        setProfileUser(userRes.data.result);
+        setBlogs(blogsRes.data.result.filter(Boolean));
       } catch (e) {
         toast.error("Failed to load user profile.");
         console.error(e);
