@@ -130,7 +130,7 @@ export function AIFloatingToolbar({
           display: "flex",
           alignItems: "center",
           gap: "2px",
-          background: "#0d0d0d",
+          background: "#191919",
           borderRadius: "999px",
           padding: "4px 6px",
           boxShadow: "0 4px 24px rgba(0,0,0,0.32), 0 1px 4px rgba(0,0,0,0.2)",
@@ -148,7 +148,7 @@ export function AIFloatingToolbar({
             gap: "4px",
             padding: "3px 8px",
             borderRadius: "999px",
-            background: "linear-gradient(135deg, #d32f2f, #9c27b0)",
+            background: "var(--brand)",
             color: "white",
             fontSize: "10px",
             fontWeight: 800,
@@ -190,7 +190,7 @@ export function AIFloatingToolbar({
                 padding: "5px 10px",
                 borderRadius: "999px",
                 border: "none",
-                background: isActive ? action.color : "transparent",
+                background: isActive ? "var(--brand)" : "transparent",
                 color: isActive ? "white" : "rgba(255,255,255,0.75)",
                 fontSize: "12px",
                 fontWeight: 600,
@@ -201,12 +201,12 @@ export function AIFloatingToolbar({
               onMouseEnter={(e) => {
                 if (!isLoading || isActive) {
                   (e.currentTarget as HTMLButtonElement).style.background =
-                    isActive ? action.color : "rgba(255,255,255,0.1)";
+                    isActive ? "var(--brand)" : "rgba(255,255,255,0.1)";
                 }
               }}
               onMouseLeave={(e) => {
                 (e.currentTarget as HTMLButtonElement).style.background =
-                  isActive ? action.color : "transparent";
+                  isActive ? "var(--brand)" : "transparent";
               }}
             >
               {isLoading && isActive ? (
@@ -236,7 +236,7 @@ export function AIFloatingToolbar({
                 borderRadius: "999px",
                 border: "none",
                 background: activeInstruction?.startsWith("tone:")
-                  ? "#f97316"
+                  ? "var(--brand)"
                   : "transparent",
                 color: activeInstruction?.startsWith("tone:")
                   ? "white"
@@ -251,13 +251,13 @@ export function AIFloatingToolbar({
                 if (!isLoading)
                   (e.currentTarget as HTMLButtonElement).style.background =
                     activeInstruction?.startsWith("tone:")
-                      ? "#f97316"
+                      ? "var(--brand)"
                       : "rgba(255,255,255,0.1)";
               }}
               onMouseLeave={(e) => {
                 (e.currentTarget as HTMLButtonElement).style.background =
                   activeInstruction?.startsWith("tone:")
-                    ? "#f97316"
+                    ? "var(--brand)"
                     : "transparent";
               }}
             >
@@ -285,7 +285,7 @@ export function AIFloatingToolbar({
                   bottom: "calc(100% + 6px)",
                   left: "50%",
                   transform: "translateX(-50%)",
-                  background: "#0d0d0d",
+                  background: "#191919",
                   borderRadius: "12px",
                   padding: "4px",
                   boxShadow: "0 4px 24px rgba(0,0,0,0.4)",
@@ -342,7 +342,7 @@ export function AIFloatingToolbar({
           height: 0,
           borderLeft: "6px solid transparent",
           borderRight: "6px solid transparent",
-          borderTop: "6px solid #0d0d0d",
+          borderTop: "6px solid #191919",
           margin: "0 auto",
         }}
       />

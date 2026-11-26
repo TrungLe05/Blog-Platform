@@ -210,27 +210,11 @@ function ToolbarBtn({
         e.preventDefault();
         onClick();
       }}
-      className="rich-toolbar-btn shrink-0"
-      style={{
-        padding: vertical ? "8px 10px" : "6px 8px",
-        background: active ? "#0d0d0d" : "transparent",
-        color: active ? "white" : "#444",
-        border: "none",
-        cursor: "pointer",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        borderBottom: vertical ? "1px solid #e5e5e5" : "none",
-        borderRight: vertical ? "none" : "1px solid #e5e5e5",
-        transition: "background 0.1s, color 0.1s",
-        width: vertical ? "40px" : "auto",
-      }}
-      onMouseEnter={(e) => {
-        if (!active) e.currentTarget.style.background = "#f0f0f0";
-      }}
-      onMouseLeave={(e) => {
-        if (!active) e.currentTarget.style.background = "transparent";
-      }}
+      aria-label={title}
+      aria-pressed={active}
+      className={`rich-toolbar-btn flex shrink-0 items-center justify-center rounded-md transition-colors ${
+        active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-surface hover:text-foreground"
+      } ${vertical ? "w-10" : ""}`}
     >
       {children}
     </button>
@@ -241,13 +225,8 @@ function ToolbarBtn({
 function Separator({ vertical }: { vertical: boolean }) {
   return (
     <div
-      style={{
-        width: vertical ? "60%" : "1px",
-        height: vertical ? "1px" : "28px",
-        background: "#ddd",
-        margin: vertical ? "4px auto" : "0 4px",
-        flexShrink: 0,
-      }}
+      aria-hidden="true"
+      className={`shrink-0 bg-border ${vertical ? "mx-auto my-1 h-px w-3/5" : "mx-1.5 h-5 w-px"}`}
     />
   );
 }
@@ -263,7 +242,7 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
       UnderlineExt,
       ImageExt.configure({ inline: false, allowBase64: true }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
-      Placeholder.configure({ placeholder: "Start writing your story..." }),
+      Placeholder.configure({ placeholder: "Tell your story…" }),
       LinkExt.configure({ openOnClick: false }),
     ],
     content,
@@ -325,16 +304,14 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
   return (
     <div
       ref={editorWrapperRef}
-      className="relative border-[3px] border-[#0d0d0d] bg-white dark:shadow-[4px_4px_0_#52525b] dark:border-zinc-600"
+      className="relative"
     >
       {/* ── Toolbar ngang gốc (luôn render để giữ layout) ── */}
       <div
         ref={toolbarRef}
-        className="flex items-center overflow-x-auto flex-nowrap sm:flex-wrap sm:overflow-visible h-full rich-toolbar-scroll"
-        style={{
-          borderBottom: "3px solid #0d0d0d",
-          background: "#fafafa",
-        }}
+        role="toolbar"
+        aria-label="Formatting"
+        className="rich-toolbar-scroll sticky top-0 z-10 mb-4 flex flex-nowrap items-center gap-0.5 overflow-x-auto border-y border-border bg-background py-1.5 sm:flex-wrap sm:overflow-visible"
       >
         {groups.map((group, gi) => (
           <div key={group.group} className="flex items-center">
@@ -357,12 +334,6 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
       <EditorContent
         editor={editor}
         className="rich-editor-content"
-        style={{
-          minHeight: "420px",
-          padding: "20px",
-          fontSize: "1rem",
-          lineHeight: 1.8,
-        }}
       />
 
       <input
