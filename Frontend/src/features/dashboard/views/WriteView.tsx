@@ -125,7 +125,7 @@ export function WriteView() {
     {} as Record<string, string[]>,
   );
 
-  const runValidation = () =>
+  const runValidation = (forPublish: boolean) =>
     editingBlogId
       ? validateUpdateBlog({
           title,
@@ -139,11 +139,12 @@ export function WriteView() {
           content,
           tags,
           coverImage: coverImageFile,
+          requireCover: forPublish,
         });
 
   // ── 5. Copy nguyên 3 hàm này từ DashboardPage cũ, chỉ đổi tagsSelection → tags ──
   const handleSaveDraft = async () => {
-    const errors = runValidation();
+    const errors = runValidation(false);
     if (errors.length > 0) {
       errors.forEach((e) => toast.error(e.message));
       return;
@@ -209,7 +210,7 @@ export function WriteView() {
   };
 
   const handlePublishBlog = () => {
-    const errors = runValidation();
+    const errors = runValidation(true);
     if (errors.length > 0) {
       errors.forEach((e) => toast.error(e.message));
       return;
