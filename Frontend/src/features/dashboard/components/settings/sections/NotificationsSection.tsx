@@ -1,41 +1,32 @@
 import { useState } from "react";
-import { User, Heart, MessageSquare, AtSign, Newspaper, Megaphone } from "lucide-react";
 import { toast } from "sonner";
 import SaveButton from "@/features/dashboard/components/settings/controls/SaveButton";
-import BrutalToggle from "@/features/dashboard/components/settings/controls/BrutalToggle";
+import Switch from "@/features/dashboard/components/settings/controls/Switch";
 
+// Preferences are not stored by the API yet; this section only collects them.
 export default function NotificationsSection() {
-  const [notifs, setNotifs] = useState({
-    followers: true, postLikes: true, comments: true,
-    mentions: true, emailDigest: false, marketing: false,
-  });
-  const toggle = (key: keyof typeof notifs) => setNotifs(p => ({ ...p, [key]: !p[key] }));
+  const [notifs, setNotifs] = useState({ followers: true, messages: true, postLikes: false });
+  const toggle = (key: keyof typeof notifs) => setNotifs((p) => ({ ...p, [key]: !p[key] }));
 
-  const rows: { key: keyof typeof notifs; icon: React.ReactNode; label: string; sub: string }[] = [
-    { key: "followers",   icon: <User size={13} />,        label: "New Followers",       sub: "When someone starts following you" },
-    { key: "postLikes",   icon: <Heart size={13} />,       label: "Post Likes",          sub: "When someone likes your article" },
-    { key: "comments",    icon: <MessageSquare size={13} />, label: "Comments",          sub: "When someone comments on your post" },
-    { key: "mentions",    icon: <AtSign size={13} />,      label: "Mentions",            sub: "When you are mentioned in a post" },
-    { key: "emailDigest", icon: <Newspaper size={13} />,   label: "Weekly Email Digest", sub: "Top stories and performance stats" },
-    { key: "marketing",   icon: <Megaphone size={13} />,   label: "Marketing Emails",    sub: "Product updates and announcements" },
+  const rows: { key: keyof typeof notifs; label: string; sub: string }[] = [
+    { key: "followers", label: "New followers", sub: "When someone follows you" },
+    { key: "messages", label: "Messages", sub: "When a mutual follower sends you a message" },
+    { key: "postLikes", label: "Likes on your stories", sub: "When someone likes a story you wrote" },
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {rows.map(r => (
-        <div key={r.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", background: "#ffffff", border: "2px solid #0d0d0d" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ width: 28, height: 28, background: "#e7f0f1", border: "2px solid #0d0d0d", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{r.icon}</span>
-            <div>
-              <p className="font-display" style={{ fontWeight: 700, fontSize: "0.82rem", color: "#0d0d0d", margin: 0 }}>{r.label}</p>
-              <p className="font-sans" style={{ fontSize: "0.72rem", color: "#5b403d", margin: 0 }}>{r.sub}</p>
-            </div>
-          </div>
-          <BrutalToggle enabled={notifs[r.key]} onChange={() => toggle(r.key)} />
+    <div className="flex max-w-[520px] flex-col gap-5">
+      {rows.map((r) => (
+        <div key={r.key} className="flex items-center justify-between gap-4">
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium">{r.label}</span>
+            <span className="text-[13px] text-muted-foreground">{r.sub}</span>
+          </span>
+          <Switch enabled={notifs[r.key]} onChange={() => toggle(r.key)} label={r.label} />
         </div>
       ))}
-      <div style={{ marginTop: 8 }}>
-        <SaveButton onClick={() => toast.success("Notification preferences saved.")} label="Save Preferences" />
+      <div>
+        <SaveButton onClick={() => toast.success("Notification preferences saved.")} label="Save preferences" />
       </div>
     </div>
   );

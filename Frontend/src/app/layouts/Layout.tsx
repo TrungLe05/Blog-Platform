@@ -4,7 +4,7 @@ import Footer from "./Footer";
 
 function Layout() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#ebf4f5] dark:bg-zinc-900">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Header />
       <Outlet />
       <Footer />

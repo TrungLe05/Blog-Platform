@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Save, Eye, Tag, PenLine, Upload, X, FilePlus2 } from "lucide-react";
+import { Eye, PenLine, ImagePlus, X, FilePlus2 } from "lucide-react";
 import { toast } from "sonner";
 import blogApi from "@/features/blog/api/blogApi";
 import { RichEditor } from "@/features/editor/components/RichEditor";
@@ -227,272 +227,193 @@ export function WriteView() {
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center bg-white dark:bg-[#111318] shrink-0 border-b-[3px] border-[#0d0d0d] dark:border-[#2d3148]">
-        {(["write", "preview"] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-5 sm:px-8 py-3 sm:py-3.5 text-xs font-black uppercase tracking-[0.15em] transition-colors cursor-pointer border-r-[3px] border-[#0d0d0d] dark:border-[#2d3148]
-              ${
-                activeTab === tab
-                  ? "bg-[#0d0d0d] dark:bg-[#2d3148] text-white"
-                  : "bg-transparent text-[#5b403d] dark:text-slate-400 hover:bg-[#f2fbfc] dark:hover:bg-[#1a1d26]"
-              }`}
-          >
-            {tab === "write" ? (
-              <span className="flex items-center gap-2">
-                <PenLine size={14} /> Write
-              </span>
-            ) : (
-              <span className="flex items-center gap-2">
-                <Eye size={14} /> Preview
-              </span>
-            )}
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-4 sm:px-8">
+        <div className="tabs border-0" role="tablist" aria-label="Editor mode">
+          {(["write", "preview"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
+              onClick={() => setActiveTab(tab)}
+              className="tab flex items-center gap-2 py-4"
+            >
+              {tab === "write" ? <PenLine size={15} /> : <Eye size={15} />}
+              {tab === "write" ? "Write" : "Preview"}
+            </button>
+          ))}
+        </div>
+        <span className="hidden text-sm text-muted-foreground sm:inline">
+          {isLoadingBlog ? "Loading post…" : editingBlogId ? "Editing draft" : "New story"}
+        </span>
+        <div className="ml-auto flex items-center gap-2 py-2.5">
+          {editingBlogId && (
+            <button type="button" onClick={handleNewPost} className="btn btn-ghost btn-sm">
+              <FilePlus2 size={15} /> New
+            </button>
+          )}
+          <button type="button" className="btn btn-outline btn-sm" onClick={handleSaveDraft} disabled={isDraftSaving}>
+            {isDraftSaving ? "Saving…" : "Save draft"}
           </button>
-        ))}
-        {editingBlogId && (
-          <button
-            onClick={handleNewPost}
-            className="ml-auto mr-4 flex items-center gap-1.5 px-3 py-2 text-[0.68rem] font-black uppercase tracking-widest text-[#8f6f6c] dark:text-slate-400 hover:text-[#d32f2f] transition-colors cursor-pointer"
-          >
-            <FilePlus2 size={13} /> New Post
+          <button type="button" className="btn btn-brand btn-sm" onClick={handlePublishBlog} disabled={isPublishSaving}>
+            {isPublishSaving ? "Publishing…" : "Publish"}
           </button>
-        )}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-auto bg-[#f2fbfc] dark:bg-[#0f1117]">
+      <div className="flex-1 overflow-auto">
         {activeTab === "write" && (
-          <div className="max-w-250 mx-auto p-4 sm:p-8">
-            {isLoadingBlog && (
-              <p className="text-xs font-black uppercase tracking-widest text-[#8f6f6c] dark:text-slate-400 mb-4">
-                Loading post...
-              </p>
-            )}
-
-            <div className="mb-5 sm:mb-6">
-              <label className="block mb-2 text-xs font-black uppercase tracking-[0.15em] text-[#5b403d] dark:text-slate-400 font-display">
-                <PenLine size={11} className="inline mr-1.5" />
-                Post Title
-                <span className="ml-2 text-[#b0a0a0] normal-case font-normal">
-                  {" "}
-                  - select text for AI rewrite
+          <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-5 py-8 sm:px-8 sm:py-10">
+            {!coverImagePreview ? (
+              <button
+                type="button"
+                className="flex h-44 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-subtle-foreground/50 bg-surface/50 px-4 text-sm text-muted-foreground transition-colors hover:bg-surface sm:h-52"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <ImagePlus size={22} strokeWidth={1.6} />
+                Add a cover image
+                <span className="text-xs text-subtle-foreground">
+                  Optional for drafts, required to publish · 1200 × 630px
                 </span>
-              </label>
+              </button>
+            ) : (
+              <div className="relative overflow-hidden rounded-lg">
+                <img src={coverImagePreview} alt="Cover preview" className="h-52 w-full object-cover sm:h-80" />
+                <div className="absolute right-3 top-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn btn-outline btn-sm bg-background/90"
+                  >
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRemoveCover}
+                    aria-label="Remove cover image"
+                    className="flex size-[34px] items-center justify-center rounded-full bg-background/90 text-foreground transition-colors hover:bg-background"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
+            <input type="file" ref={fileInputRef} accept="image/*" onChange={handleCoverUpload} className="hidden" />
+
+            <div className="flex flex-col gap-1">
               <AIEditableField
                 as="input"
                 fieldType="title"
                 value={title}
                 onChange={setTitle}
                 availableActions={TITLE_AI_ACTIONS}
-                placeholder="Blog title..."
-                className="w-full text-xl sm:text-2xl font-bold border-b-2 border-[#0d0d0d] px-2 py-2.5 sm:py-3 outline-none dark:placeholder:text-zinc-400 dark:text-zinc-400 dark:focus:border-zinc-200"
+                placeholder="Title"
+                className="w-full bg-transparent font-serif text-[clamp(28px,4vw,40px)] font-bold leading-tight tracking-tight outline-none placeholder:text-subtle-foreground focus-visible:outline-none"
                 maxLength={120}
               />
-              <p className="text-xs mt-1.5 text-right text-[#b0a0a0] dark:text-slate-500">
-                {title.length}/120 chars
+              <p className="text-right text-xs text-subtle-foreground">
+                {title.length}/120 · select text to rewrite with AI
               </p>
             </div>
 
-            <div className="mb-6 sm:mb-8">
-              <label className="block mb-2 text-xs font-black uppercase tracking-[0.15em] text-[#5b403d] dark:text-slate-400 font-display">
-                Summary
-                <span className="ml-2 text-[#b0a0a0] normal-case font-normal">
-                  {" "}
-                  - select text for AI rewrite
-                </span>
-              </label>
+            <div className="flex flex-col gap-1">
               <AIEditableField
                 as="textarea"
                 fieldType="summary"
                 value={summary}
                 onChange={setSummary}
                 availableActions={FULL_AI_ACTIONS}
-                placeholder="Short summary for preview..."
-                className="w-full border-[3px] border-[#0d0d0d] p-2.5 sm:p-3 text-sm resize-none dark:placeholder:text-zinc-400 dark:text-zinc-400"
-                rows={3}
+                placeholder="Add a short summary readers see in the feed…"
+                className="w-full resize-none bg-transparent text-xl leading-snug text-muted-foreground outline-none placeholder:text-subtle-foreground focus-visible:outline-none"
+                rows={2}
                 maxLength={300}
               />
-              <p
-                className={`text-xs mt-1 text-right ${summary.length > 200 ? "text-[#d32f2f]" : "text-[#8f6f6c] dark:text-slate-400"}`}
-              >
+              <p className={`text-right text-xs ${summary.length > 200 ? "text-danger" : "text-subtle-foreground"}`}>
                 {summary.length}/200
               </p>
             </div>
 
-            <div className="max-w-full mx-auto pb-6">
-              <div className="bg-white dark:bg-[#1a1d26] p-4 sm:p-8 border-[3px] border-[#0d0d0d] dark:border-zinc-600 shadow-[4px_4px_0_#0d0d0d] dark:shadow-[4px_4px_0_#52525b]">
-                <h2 className="font-black text-sm uppercase tracking-widest mb-5 sm:mb-6 text-[#151d1e] dark:text-slate-200 font-display">
-                  Post Tags
-                </h2>
-                <div className="mb-5">
-                  <label className="block mb-2 text-xs font-black uppercase tracking-[0.15em] text-[#5b403d] dark:text-slate-400 font-display">
-                    <Tag size={12} className="inline mr-1.5" />
-                    Tags (max 5)
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-3 mb-3">
-                    <select
-                      className="flex-1 px-4 py-3 text-sm outline-none border-[3px] border-[#0d0d0d] dark:border-[#2d3148] bg-white dark:bg-[#1e2130] text-[#151d1e] dark:text-slate-200 font-sans"
-                      value={selectedGroup}
-                      onChange={(e) => {
-                        setSelectedGroup(e.target.value);
-                        setSelectedTagInGroup("");
-                      }}
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {tags.map((tag) => (
+                  <span key={tag} className="chip py-1.5 pr-1.5">
+                    {tag}
+                    <button
+                      type="button"
+                      onClick={() => removeTag(tag)}
+                      aria-label={"Remove tag " + tag}
+                      className="flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-strong hover:text-foreground"
                     >
-                      <option value="">Select group...</option>
-                      {groupedTags &&
-                        Object.keys(groupedTags).map((g) => (
-                          <option key={g} value={g}>
-                            {g}
-                          </option>
-                        ))}
-                    </select>
-                    <select
-                      className="flex-1 px-4 py-3 text-sm outline-none border-[3px] border-[#0d0d0d] dark:border-[#2d3148] bg-white dark:bg-[#1e2130] text-[#151d1e] dark:text-slate-200 disabled:opacity-50 font-sans"
-                      disabled={!selectedGroup}
-                      value={selectedTagInGroup}
-                      onChange={(e) => {
-                        const tag = e.target.value;
-                        if (!tag) return;
-                        if (!tags.includes(tag) && tags.length < 5)
-                          setTags([...tags, tag]);
-                        setSelectedTagInGroup("");
-                      }}
-                    >
-                      <option value="">Select tag...</option>
-                      {(groupedTags?.[selectedGroup] ?? []).map(
-                        (tag: string) => (
-                          <option
-                            key={tag}
-                            value={tag}
-                            disabled={tags.includes(tag)}
-                          >
-                            {tag} {tags.includes(tag) ? "✓" : ""}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="flex items-center gap-1.5 px-3 py-1 text-xs font-black uppercase tracking-widest bg-[#0d0d0d] dark:bg-[#2d3148] text-white border-[3px] border-[#0d0d0d] dark:border-[#2d3148] font-display"
-                      >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+                {tags.length >= 5 && <span className="text-xs text-muted-foreground">Up to 5 tags</span>}
+              </div>
+              {tags.length < 5 && (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <select
+                    aria-label="Tag group"
+                    className="input h-10 sm:w-56"
+                    value={selectedGroup}
+                    onChange={(e) => {
+                      setSelectedGroup(e.target.value);
+                      setSelectedTagInGroup("");
+                    }}
+                  >
+                    <option value="">Add a tag: choose a group</option>
+                    {groupedTags &&
+                      Object.keys(groupedTags).map((g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                  </select>
+                  <select
+                    aria-label="Tag"
+                    className="input h-10 sm:w-56"
+                    disabled={!selectedGroup}
+                    value={selectedTagInGroup}
+                    onChange={(e) => {
+                      const tag = e.target.value;
+                      if (!tag) return;
+                      if (!tags.includes(tag) && tags.length < 5) setTags([...tags, tag]);
+                      setSelectedTagInGroup("");
+                    }}
+                  >
+                    <option value="">Choose a tag</option>
+                    {(groupedTags?.[selectedGroup] ?? []).map((tag: string) => (
+                      <option key={tag} value={tag} disabled={tags.includes(tag)}>
                         {tag}
-                        <button
-                          onClick={() => removeTag(tag)}
-                          className="ml-1 cursor-pointer hover:text-[#d32f2f]"
-                        >
-                          <X size={10} />
-                        </button>
-                      </span>
+                      </option>
                     ))}
-                    {tags.length >= 5 && (
-                      <span className="text-xs font-black self-center uppercase tracking-widest text-[#d32f2f] font-display">
-                        Max 5 tags reached
-                      </span>
-                    )}
-                  </div>
+                  </select>
                 </div>
-              </div>
+              )}
             </div>
-
-            {!coverImagePreview ? (
-              <div
-                className="mb-6 flex flex-col items-center justify-center cursor-pointer hover:bg-white dark:hover:bg-[#1a1d26] transition-colors border-[3px] border-dashed border-[#0d0d0d] dark:border-[#2d3148] h-52 sm:h-80 lg:h-125 bg-white/40 dark:bg-[#1a1d26]/40"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload
-                  size={28}
-                  className="text-[#8f6f6c] dark:text-slate-400 mb-3 sm:size-8"
-                />
-                <p className="font-black text-xs uppercase tracking-[0.15em] text-[#8f6f6c] dark:text-slate-400 font-display text-center px-4">
-                  Click to upload cover image
-                </p>
-                <p className="text-xs mt-2 text-[#b0a0a0] dark:text-slate-500">
-                  Recommended: 1200 × 630px
-                </p>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="image/*"
-                  onChange={handleCoverUpload}
-                  className="hidden"
-                />
-              </div>
-            ) : (
-              <div className="mb-6 relative border-[3px] border-[#0d0d0d] dark:border-[#2d3148]">
-                <img
-                  src={coverImagePreview}
-                  alt="cover"
-                  className="w-full h-52 sm:h-80 lg:h-125 object-cover"
-                />
-                <button
-                  onClick={handleRemoveCover}
-                  className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center bg-white dark:bg-[#1a1d26] border-[3px] border-[#0d0d0d] dark:border-[#2d3148] shadow-[3px_3px_0_#0d0d0d] dark:shadow-[3px_3px_0_#2d3148] transition-all cursor-pointer hover:bg-[#d32f2f] hover:text-white"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
 
             <RichEditor content={content} onChange={setContent} />
 
-            <div className="mt-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-              <p className="text-xs font-bold text-[#8f6f6c] dark:text-slate-400 font-display">
-                {wordCount} words · ~{Math.ceil(wordCount / 200)} min read
-              </p>
-              <div className="flex gap-3 sm:gap-4">
-                <button
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 text-xs font-black uppercase tracking-widest transition-all cursor-pointer bg-white dark:bg-[#1a1d26] text-[#151d1e] dark:text-slate-200 border-[3px] border-[#0d0d0d] dark:border-zinc-600 shadow-[4px_4px_0_#0d0d0d] dark:shadow-[4px_4px_0_#52525b] hover:-translate-x-1 hover:-translate-y-1 hover:shadow-[8px_8px_0_#0d0d0d] dark:hover:shadow-[8px_8px_0_#52525b] disabled:opacity-50"
-                  onClick={handleSaveDraft}
-                  disabled={isDraftSaving}
-                >
-                  <Save size={14} />
-                  {isDraftSaving ? "Saving..." : "Save Draft"}
-                </button>
-                <button
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 text-xs font-black uppercase tracking-widest transition-all cursor-pointer bg-[#af101a] text-white border-[3px] border-[#0d0d0d] dark:border-zinc-600 shadow-[4px_4px_0_#0d0d0d] dark:shadow-[4px_4px_0_#52525b] hover:-translate-x-1 hover:-translate-y-1 hover:shadow-[8px_8px_0_#0d0d0d] dark:hover:shadow-[8px_8px_0_#52525b] disabled:opacity-50"
-                  onClick={handlePublishBlog}
-                  disabled={isPublishSaving}
-                >
-                  <Save size={14} />
-                  {isPublishSaving ? "Publishing..." : "Publish"}
-                </button>
-              </div>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              {wordCount} words · about {Math.max(1, Math.ceil(wordCount / 220))} min read
+            </p>
           </div>
         )}
 
         {activeTab === "preview" && (
-          <div className="max-w-200 mx-auto p-4 sm:p-8">
-            <div className="bg-white dark:bg-[#1a1d26] p-5 sm:p-10 border-[3px] border-[#0d0d0d] dark:border-[#2d3148] shadow-[4px_4px_0_#0d0d0d] dark:shadow-[4px_4px_0_#2d3148]">
-              <h1
-                className="text-2xl sm:text-4xl font-bold mb-5 sm:mb-8 text-[#0d0d0d] dark:text-slate-100 font-display"
-                style={{ letterSpacing: "-0.02em", lineHeight: 1.1 }}
-              >
-                {title || "Your Post Title"}
-              </h1>
-              <h3
-                className="text-lg sm:text-2xl font-bold mb-5 sm:mb-8 text-[#0d0d0d] dark:text-slate-200 font-display"
-                style={{ letterSpacing: "-0.02em", lineHeight: 1.1 }}
-              >
-                {summary || "Your Post Summary"}
-              </h3>
-              <img src={coverImagePreview ?? ""}/>
-              {content ? (
-                <div
-                  className="prose-content dark:prose-invert"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
-                />
-              ) : (
-                <p className="text-[#8f6f6c] dark:text-slate-400">
-                  Start writing to see your preview here...
-                </p>
-              )}
-            </div>
-          </div>
+          <article className="mx-auto flex max-w-[728px] flex-col gap-6 px-6 py-12">
+            <h1 className="font-serif text-[clamp(30px,5vw,42px)] font-bold leading-[1.18] tracking-tight">
+              {title || "Untitled story"}
+            </h1>
+            {summary && <p className="text-xl leading-snug text-muted-foreground">{summary}</p>}
+            {coverImagePreview && <img src={coverImagePreview} alt="" className="w-full rounded object-cover" />}
+            {content ? (
+              <div className="prose-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }} />
+            ) : (
+              <p className="text-muted-foreground">Start writing to see the preview.</p>
+            )}
+          </article>
         )}
       </div>
 

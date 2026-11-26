@@ -15,7 +15,6 @@ import BlogPostsList from "./BlogPostsList";
 import ProfileSettingsForm from "./ProfileSettingsForm";
 import FollowModal from "./FollowModal";
 
-
 /* ── ProfileContent ────────────────────────────────── */
 interface ProfileContentProps {
   onEditBlog: (blogId: string) => void;
@@ -145,39 +144,45 @@ export function ProfileContent({ onEditBlog }: ProfileContentProps) {
   return (
     <>
       {isLoading && <LoadingSpinner />}
-      <div className="overflow-auto h-full dark:bg-[#111318] bg-[#f2fbfc]">
-        <ProfileBanner
-          user={user}
-          avatarPreview={avatarPreview}
-          form={form}
-          followers={followers}
-          following={following}
-          myPublishBlog={myPublishBlog}
-          myDraftBlog={myDraftBlog}
-          fmtNum={fmtNum}
-          onFollowersClick={() => setFollowModal("followers")}
-          onFollowingClick={() => setFollowModal("following")}
-          onAvatarChange={handleAvatarChange}
-        />
-        <div className="p-8">
-          <div className="grid lg:grid-cols-[1fr_340px] gap-8 items-start">
-            <BlogPostsList
-              activeTab={activeTab}
-              onTabChange={setActiveTab}
-              filterPublishBlog={filterPublishBlog}
-              filterDraftBlog={filterDraftBlog}
-              fmtNum={fmtNum}
-              onMarkDelete={setDeletingBlogId}
-              onConfirmDelete={handleDeleteBlog}
-              onCancelDelete={() => setDeletingBlogId(null)}
-              onEditBlog={onEditBlog}
-            />
-            <ProfileSettingsForm
-              form={form}
-              saved={saved}
-              onFormChange={(key, value) => setForm({ ...form, [key]: value })}
-              onSave={handleSave}
-            />
+      <div className="h-full overflow-auto">
+        <div className="mx-auto flex max-w-[1120px] flex-col gap-8 px-5 py-10 sm:px-10">
+          <ProfileBanner
+            user={user}
+            avatarPreview={avatarPreview}
+            form={form}
+            followers={followers}
+            following={following}
+            myPublishBlog={myPublishBlog}
+            myDraftBlog={myDraftBlog}
+            fmtNum={fmtNum}
+            onFollowersClick={() => setFollowModal("followers")}
+            onFollowingClick={() => setFollowModal("following")}
+            onAvatarChange={handleAvatarChange}
+          />
+          <div className="flex flex-wrap-reverse items-start gap-10">
+            <div className="min-w-0 flex-[999_1_520px]">
+              <BlogPostsList
+                activeTab={activeTab}
+                onTabChange={setActiveTab}
+                filterPublishBlog={filterPublishBlog}
+                filterDraftBlog={filterDraftBlog}
+                fmtNum={fmtNum}
+                onMarkDelete={setDeletingBlogId}
+                onConfirmDelete={handleDeleteBlog}
+                onCancelDelete={() => setDeletingBlogId(null)}
+                onEditBlog={onEditBlog}
+              />
+            </div>
+            <div className="min-w-0 flex-[1_1_300px] lg:max-w-[360px]">
+              <ProfileSettingsForm
+                form={form}
+                saved={saved}
+                onFormChange={(key, value) =>
+                  setForm({ ...form, [key]: value })
+                }
+                onSave={handleSave}
+              />
+            </div>
           </div>
         </div>
         <FollowModal

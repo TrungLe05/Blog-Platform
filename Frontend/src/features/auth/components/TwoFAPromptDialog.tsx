@@ -10,7 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
-import { Button } from "@/shared/components/ui/button";
 
 export function Enable2FADialog() {
   const [open, setOpen] = useState(false);
@@ -51,17 +50,19 @@ export function Enable2FADialog() {
     <Dialog open={open} onOpenChange={dismiss}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Bật bảo mật 2 lớp</DialogTitle>
+          <DialogTitle>Turn on two-factor authentication</DialogTitle>
           <DialogDescription>
-            Tài khoản của bạn chưa bật xác thực 2 bước (2FA). Điều này giúp bảo
-            vệ tài khoản tốt hơn.
+            Ask for a code from your authenticator app at every sign-in, so a leaked password is not enough to
+            get into your account.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex justify-end gap-2">
-          <Button variant="outline" onClick={dismiss}>
-            Để sau
-          </Button>
-          <Button onClick={enable}>Bật ngay</Button>
+          <button type="button" className="btn btn-ghost" onClick={dismiss}>
+            Not now
+          </button>
+          <button type="button" className="btn btn-primary" onClick={enable}>
+            Set it up
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

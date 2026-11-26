@@ -1,27 +1,16 @@
 import { Loader2 } from "lucide-react";
 
-// components/ui/LoadingSpinner.tsx
+/** Full-screen blocking loader for actions that must finish before the user continues. */
 export default function LoadingSpinner() {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ background: "rgba(13,13,13,0.6)", backdropFilter: "blur(2px)" }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-[2px]"
+      role="status"
+      aria-live="polite"
     >
-      <div
-        className="flex flex-col items-center gap-4 p-8 bg-white"
-        style={{ border: "3px solid #0d0d0d", boxShadow: "6px 6px 0 #d32f2f" }}
-      >
-        <Loader2
-          size={32}
-          className="animate-spin"
-          style={{ color: "#d32f2f" }}
-        />
-        <p
-          className="font-black text-sm uppercase tracking-widest font-display"
-          
-        >
-          Loading...
-        </p>
+      <div className="flex items-center gap-3 rounded-full border border-border bg-background px-5 py-3 shadow-[0_8px_30px_rgb(0_0_0/0.08)]">
+        <Loader2 size={18} className="animate-spin text-brand" />
+        <span className="text-sm font-medium">Loading…</span>
       </div>
     </div>
   );

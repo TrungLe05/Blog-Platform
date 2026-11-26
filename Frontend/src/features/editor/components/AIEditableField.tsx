@@ -47,6 +47,7 @@ export function AIEditableField({
     onMouseUp: ai.handlePlainSelection,
     onKeyUp: ai.handlePlainSelection,
     placeholder,
+    "aria-label": placeholder,
     className,
     maxLength,
   };

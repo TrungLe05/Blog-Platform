@@ -11,23 +11,24 @@ import useWebSocketStore, {
   NotificationPayload,
 } from "@/shared/realtime/websocketStore";
 import { useNavigate } from "react-router-dom";
+import Avatar from "@/shared/components/common/Avatar";
 
 type NotificationType = "FOLLOW" | "CHAT_UNLOCKED" | "NEW_MESSAGE";
 
 function getMessage(n: NotificationPayload) {
   switch (n.type) {
     case "FOLLOW":
-      return `${n.fromUserName} vừa follow bạn`;
+      return `${n.fromUserName} started following you`;
     case "CHAT_UNLOCKED":
-      return `${n.fromUserName} đã follow lại — có thể nhắn tin`;
+      return `${n.fromUserName} followed you back. You can now message each other.`;
     case "NEW_MESSAGE": {
       const count = n.messageCount ?? 1;
       return count > 1
-        ? `${n.fromUserName} đã gửi ${count} tin nhắn`
-        : `${n.fromUserName} vừa nhắn tin cho bạn`;
+        ? `${n.fromUserName} sent you ${count} messages`
+        : `${n.fromUserName} sent you a message`;
     }
     default:
-      return "Bạn có thông báo mới";
+      return "You have a new notification";
   }
 }
 
@@ -76,102 +77,68 @@ export function NotificationBell() {
   return (
     <div ref={ref} className="relative">
       <button
-        title="Notifications"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        aria-expanded={open}
         onClick={handleOpen}
-        className="relative w-10 h-10 rounded-full flex items-center justify-center
-                   text-gray-500 dark:text-zinc-400
-                   hover:text-[#0d0d0d] dark:hover:text-zinc-100
-                   hover:bg-black/5 dark:hover:bg-white/6
-                   transition-colors cursor-pointer"
+        className="icon-btn relative"
       >
-        <Bell size={17} strokeWidth={1.8} />
+        <Bell size={20} strokeWidth={1.6} />
         {unreadCount > 0 && (
-          <span
-            className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 flex items-center justify-center
-                       bg-[#d32f2f] rounded-full"
-            style={{ fontSize: "8px", fontWeight: 900, color: "white" }}
-          >
+          <span className="absolute right-1.5 top-1.5 flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-4 text-brand-foreground">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div
-          className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-zinc-800 z-50
-                     rounded-xl border border-black/6
-                     shadow-[0_8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.4)]
-                     overflow-hidden dark:border-zinc-400"
-        >
-          {/* Header */}
-          <div
-            className="px-4 py-3 text-xs font-bold uppercase tracking-widest
-                       text-gray-500 dark:text-zinc-400
-                       border-b border-black/5 dark:border-zinc-400
-                       flex items-center justify-between"
-          >
-            <span>Notifications</span>
+        <div className="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-popover shadow-[0_8px_30px_rgb(0_0_0/0.10)]">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <span className="text-sm font-semibold">Notifications</span>
             {notifications.length > 0 && (
-              <span className="text-gray-300 dark:text-zinc-600 text-[10px]">
-                {notifications.length} total
-              </span>
+              <span className="text-xs text-muted-foreground">{notifications.length} total</span>
             )}
           </div>
 
-          {/* List */}
-          <div className="max-h-80 overflow-y-auto w-full">
+          <div className="max-h-96 overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="w-full py-10">
-                <div className="flex items-center justify-center">
-                  <Bell className="text-3xl mb-2" />
-                </div>
-                <p
-                  className="text-sm font-bold font-display flex items-center justify-center"
-                  style={{ color: "#888" }}
-                >
-                  No notifications yet
-                </p>
+              <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground">
+                <Bell size={24} strokeWidth={1.5} />
+                <p className="text-sm">No notifications yet</p>
               </div>
             ) : (
-              notifications.map((n, i) => (
-                <div
-                  key={i}
-                  className="flex items-start gap-3 px-4 py-3 hover:bg-[#ebf4f5] dark:hover:bg-zinc-600 transition-colors"
-                  style={{
-                    borderBottom:
-                      i < notifications.length - 1 ? "1px solid #eee" : "none",
-                    cursor: n.conversationId ? "pointer" : "default",
-                  }}
-                  onClick={() => {
-                    if (n.type == "NEW_MESSAGE" && n.conversationId) {
-                      setOpen(false);
-                      navigate("/messages", {
-                        state: { focusConversationId: n.conversationId },
-                      });
-                    }
-                  }}
-                >
-                  <img
-                    src={
-                      n.fromAvatarUrl ||
-                      `https://ui-avatars.com/api/?name=${encodeURIComponent(n.fromUserName)}&background=d32f2f&color=fff`
-                    }
-                    alt={n.fromUserName}
-                    className="w-9 h-9 rounded-full object-cover shrink-0 ring-1 ring-black/10"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-[#333] leading-tight dark:text-zinc-400">
-                      <span className="mr-1">
-                        {getIcon(n.type, "dark:text-zinc-400")}
+              notifications.map((n, i) => {
+                const clickable = n.type == "NEW_MESSAGE" && !!n.conversationId;
+                const body = (
+                  <>
+                    <span className="relative shrink-0">
+                      <Avatar src={n.fromAvatarUrl} name={n.fromUserName} className="size-9" />
+                      <span className="absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full border-2 border-popover bg-brand-soft text-brand">
+                        {getIcon(n.type, "size-3")}
                       </span>
-                      {getMessage(n)}
-                    </p>
-                    <p className="text-xs mt-1" style={{ color: "#bbb" }}>
-                      {timeAgo(n.timestamp)}
-                    </p>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm leading-snug">{getMessage(n)}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{timeAgo(n.timestamp)}</span>
+                    </span>
+                  </>
+                );
+                return clickable ? (
+                  <button
+                    key={i}
+                    className="flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left transition-colors last:border-0 hover:bg-surface"
+                    onClick={() => {
+                      setOpen(false);
+                      navigate("/messages", { state: { focusConversationId: n.conversationId } });
+                    }}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div key={i} className="flex items-start gap-3 border-b border-border px-4 py-3 last:border-0">
+                    {body}
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
