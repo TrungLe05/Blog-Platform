@@ -25,85 +25,63 @@ export default function MessageInput({
   const canSend = (inputText.trim() || pendingFile) && !isSending;
 
   return (
-    <div className="shrink-0 bg-white dark:bg-zinc-900 border-t-[3px] border-[#0d0d0d] dark:border-zinc-700">
+    <div className="shrink-0 border-t border-border bg-background">
       {pendingFile && (
-        <div className="px-5 pt-3">
-          <div className="flex items-center gap-3 px-3 py-2 bg-[#ebf4f5] dark:bg-zinc-800 border-2 border-[#0d0d0d] dark:border-zinc-600">
+        <div className="px-4 pt-3">
+          <div className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2">
             {pendingFile.isImage ? (
-              <img
-                src={pendingFile.previewUrl}
-                className="w-12 h-12 object-cover border border-[#0d0d0d] shrink-0"
-              />
+              <img src={pendingFile.previewUrl} alt="" className="size-12 shrink-0 rounded-lg object-cover" />
             ) : (
-              <div className="w-12 h-12 flex items-center justify-center bg-[#d32f2f] shrink-0">
-                <FileIcon size={20} className="text-white" />
-              </div>
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                <FileIcon size={20} />
+              </span>
             )}
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold truncate text-[#0d0d0d] dark:text-white">
-                {pendingFile.file.name}
-              </p>
-              <p className="text-xs text-[#888]">
-                {(pendingFile.file.size / 1024).toFixed(1)} KB
-              </p>
-            </div>
-            <button
-              onClick={onClearFile}
-              className="w-7 h-7 flex items-center justify-center text-[#888] hover:text-[#d32f2f] cursor-pointer"
-            >
-              <X size={14} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium">{pendingFile.file.name}</span>
+              <span className="block text-xs text-muted-foreground">{(pendingFile.file.size / 1024).toFixed(1)} KB</span>
+            </span>
+            <button type="button" onClick={onClearFile} className="icon-btn size-8" aria-label="Remove attachment">
+              <X size={15} />
             </button>
           </div>
         </div>
       )}
 
-      <div className="flex items-center px-3 sm:px-5 lg:px-5 py-2.5 sm:py-3">
-        <div className="flex-1 flex items-center gap-1 min-w-0 bg-[#ebf4f5] dark:bg-zinc-800 border-2 border-[#0d0d0d] dark:border-zinc-600 pl-1 pr-1 focus-within:bg-white dark:focus-within:bg-zinc-900 transition-colors">
-          {/* Attach — nằm trong input, bên trái */}
-          <label
-            title="Đính kèm file"
-            className="w-8 h-8 flex items-center justify-center shrink-0 rounded-sm cursor-pointer text-[#5b403d] dark:text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d0d] dark:hover:text-white transition-colors"
-          >
-            <Paperclip size={16} />
-            <input
-              type="file"
-              className="hidden"
-              accept="image/*,.pdf,.doc,.docx,.txt,.xlsx,.pptx"
-              onChange={onFileSelect}
-            />
-          </label>
-
-          {/* Text field — không viền riêng, viền chung với cả thanh */}
+      <form
+        className="flex items-center gap-2 px-3 py-3 sm:px-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canSend) onSend();
+        }}
+      >
+        <label className="icon-btn cursor-pointer" title="Attach a file">
+          <Paperclip size={19} strokeWidth={1.7} />
+          <span className="sr-only">Attach a file</span>
           <input
-            ref={inputRef}
-            type="text"
-            value={inputText}
-            onChange={onInputChange}
-            onKeyDown={(e) => e.key === "Enter" && onSend()}
-            placeholder={pendingFile ? "Thêm chú thích..." : "Nhập tin nhắn..."}
-            className="flex-1 min-w-0 px-2 py-2 text-sm outline-none bg-transparent text-[#0d0d0d] dark:text-white placeholder:text-[#999] dark:placeholder:text-zinc-500"
+            type="file"
+            className="hidden"
+            accept="image/*,.pdf,.doc,.docx,.txt,.xlsx,.pptx"
+            onChange={onFileSelect}
           />
-
-          {/* Send — icon-only, nằm trong input, bên phải */}
-          <button
-            onClick={onSend}
-            disabled={!canSend}
-            title="Gửi"
-            className={`w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-all
-              ${
-                canSend
-                  ? "bg-[#d32f2f] text-white hover:bg-[#af101a] hover:scale-105 cursor-pointer"
-                  : "bg-transparent text-[#bbb] dark:text-zinc-600 cursor-not-allowed"
-              }`}
-          >
-            {isSending ? (
-              <Loader2 size={15} className="animate-spin" />
-            ) : (
-              <Send size={15} />
-            )}
-          </button>
-        </div>
-      </div>
+        </label>
+        <input
+          ref={inputRef}
+          type="text"
+          value={inputText}
+          onChange={onInputChange}
+          placeholder={pendingFile ? "Add a caption" : "Write a message"}
+          aria-label="Message"
+          className="h-11 min-w-0 flex-1 rounded-full border border-border bg-background px-[18px] text-[15px] outline-none transition-colors placeholder:text-muted-foreground focus:border-brand focus-visible:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!canSend}
+          aria-label="Send"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground transition-colors hover:bg-brand-hover disabled:bg-surface-strong disabled:text-subtle-foreground"
+        >
+          {isSending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
+        </button>
+      </form>
     </div>
   );
 }
