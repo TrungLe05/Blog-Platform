@@ -8,16 +8,20 @@ RUN mvn dependency:go-offline -B
 
 # Copy source code và build
 COPY src ./src
-RUN mvn clean package -DskipTests
+RUN mvn clean package -DskipTests -B
 
 # ── Stage 2: Run ─────────────────────────────────
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
+# run as an unprivileged user
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
 # Copy JAR từ stage build
 COPY --from=build /app/target/*.jar app.jar
 
-# Render inject PORT tự động
+# PORT: injected by PaaS hosts; docker-compose.prod.yml sets 8080
 EXPOSE 8080
 
-CMD ["sh", "-c", "java -Dserver.port=$PORT -Dspring.profiles.active=prod -jar app.jar"]
+CMD ["sh", "-c", "exec java -Dserver.port=${PORT:-8080} -Dspring.profiles.active=prod -jar app.jar"]

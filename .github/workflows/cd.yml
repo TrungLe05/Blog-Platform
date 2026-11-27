@@ -1,0 +1,171 @@
+name: CD
+
+# Continuous delivery to the EC2 host:
+#   prepare → checks (re-run CI unless skipped) → build & push images to GHCR
+#   → deploy (waits for approval on the "production" environment, then SSH + docker compose).
+#
+# Runs on every push to main, or by hand from the Actions tab (any branch/tag/SHA).
+# Setup (secrets, variables, AWS): docs/deploy-aws.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit SHA to deploy
+        type: string
+        default: main
+      skip_checks:
+        description: Skip tests/lint (only for a commit whose checks already passed)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer run waits instead of cancelling a deploy halfway.
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.meta.outputs.sha }}
+      tag: ${{ steps.meta.outputs.tag }}
+      backend_image: ${{ steps.meta.outputs.backend_image }}
+      frontend_image: ${{ steps.meta.outputs.frontend_image }}
+      run_checks: ${{ steps.meta.outputs.run_checks }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Resolve commit and image names
+        id: meta
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+          SKIP_CHECKS: ${{ inputs.skip_checks || false }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then
+            echo "::error::Set the repository variable PUBLIC_URL (e.g. https://codequill.example.com)."
+            exit 1
+          fi
+          sha=$(git rev-parse HEAD)
+          owner=$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')   # GHCR names must be lowercase
+          {
+            echo "sha=$sha"
+            echo "tag=${sha::12}"
+            echo "backend_image=ghcr.io/$owner/codequill-backend"
+            echo "frontend_image=ghcr.io/$owner/codequill-frontend"
+            if [ "$SKIP_CHECKS" = "true" ]; then echo "run_checks=false"; else echo "run_checks=true"; fi
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing ${sha::12} (checks: $([ "$SKIP_CHECKS" = "true" ] && echo skipped || echo yes))"
+
+  checks:
+    name: Checks
+    needs: prepare
+    if: needs.prepare.outputs.run_checks == 'true'
+    uses: ./.github/workflows/checks.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  build:
+    name: Build and push images
+    needs: [prepare, checks]
+    # runs when checks passed, or were skipped on purpose
+    if: ${{ always() && needs.prepare.result == 'success' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: Backend
+          push: true
+          tags: |
+            ${{ needs.prepare.outputs.backend_image }}:${{ needs.prepare.outputs.tag }}
+            ${{ needs.prepare.outputs.backend_image }}:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: Frontend
+          push: true
+          # Vite inlines this at build time; the site and the API share one origin behind Caddy
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.PUBLIC_URL }}/api/v1
+          tags: |
+            ${{ needs.prepare.outputs.frontend_image }}:${{ needs.prepare.outputs.tag }}
+            ${{ needs.prepare.outputs.frontend_image }}:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+  deploy:
+    name: Deploy to EC2
+    needs: [prepare, build]
+    if: ${{ always() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    # Add "Required reviewers" to this environment to approve each release by hand.
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    permissions:
+      contents: read
+      packages: read # the job token is handed to the server only to pull these images
+    steps:
+      - name: Checkout deploy scripts
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          sparse-checkout: deploy
+
+      - name: Deploy over SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          IMAGE_TAG: ${{ needs.prepare.outputs.tag }}
+          BACKEND_IMAGE: ${{ needs.prepare.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ needs.prepare.outputs.frontend_image }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash deploy/deploy.sh
+
+      - name: Smoke test
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          for _ in $(seq 1 20); do
+            if curl -fsS "$PUBLIC_URL/api/v1/actuator/health" | grep -q '"UP"' \
+               && curl -fsS -o /dev/null "$PUBLIC_URL/"; then
+              echo "Site and API are up."
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "::error::$PUBLIC_URL did not answer after the deploy."
+          exit 1

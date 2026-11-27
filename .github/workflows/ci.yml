@@ -2,7 +2,8 @@ name: CI
 
 # Runs on pull requests into develop. The real work only runs when the PR comes
 # from a feature/* branch; the final "CI passed" job is the single check that
-# branch protection on develop should require.
+# branch protection on develop should require. The jobs themselves live in
+# checks.yml, which cd.yml reuses before a release.
 on:
   pull_request:
     branches: [develop]
@@ -16,100 +17,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend (test + build)
+  checks:
+    name: Checks
     if: startsWith(github.head_ref, 'feature/')
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: Backend
-
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: admin
-          POSTGRES_PASSWORD: admin
-          POSTGRES_DB: BlogAI
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U admin -d BlogAI"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-    # Placeholder values: the test only boots the Spring context against the
-    # Postgres service above; nothing calls S3, OpenRouter or OAuth.
-    env:
-      JWT_SECRET: ci-only-0123456789abcdef01234567
-      OPENROUTER_API_KEY: ci-placeholder
-      AWS_S3_BUCKET: ci-placeholder
-      AWS_REGION: ap-southeast-1
-      GOOGLE_CLIENT_ID: ci-placeholder
-      GOOGLE_CLIENT_SECRET: ci-placeholder
-      GITHUB_CLIENT_ID_DEV: ci-placeholder
-      GITHUB_CLIENT_SECRET_DEV: ci-placeholder
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
-          cache-dependency-path: Backend/pom.xml
-
-      # verify = compile + test + package (jar); fails the job on any test failure
-      - name: Test and build
-        run: ./mvnw -B -ntp verify -DargLine="-Duser.timezone=UTC"
-
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-surefire-reports
-          path: Backend/target/surefire-reports/
-          retention-days: 7
-
-  frontend:
-    name: Frontend (lint + build)
-    if: startsWith(github.head_ref, 'feature/')
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: Frontend
-    env:
-      VITE_API_BASE_URL: http://localhost:8082/api/v1
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: Frontend/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
-
-      - name: Lint
-        run: npm run lint
-
-      # tsc -b (type check) + vite build
-      - name: Build
-        run: npm run build
+    uses: ./.github/workflows/checks.yml
 
   ci-passed:
     name: CI passed
     if: always()
-    needs: [backend, frontend]
+    needs: [checks]
     runs-on: ubuntu-latest
     steps:
       # head_ref is chosen by the PR author, so pass it via env, never inline in the script
@@ -122,12 +38,11 @@ jobs:
           exit 1
 
       - name: Require all jobs to succeed
-        if: ${{ needs.backend.result != 'success' || needs.frontend.result != 'success' }}
+        if: ${{ needs.checks.result != 'success' }}
         env:
-          BACKEND_RESULT: ${{ needs.backend.result }}
-          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          CHECKS_RESULT: ${{ needs.checks.result }}
         run: |
-          echo "::error::backend=$BACKEND_RESULT, frontend=$FRONTEND_RESULT"
+          echo "::error::checks=$CHECKS_RESULT"
           exit 1
 
       - run: echo "All checks passed."

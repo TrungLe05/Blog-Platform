@@ -1,5 +1,7 @@
 server:
   port: ${PORT:8080}
+  # behind Caddy (TLS ends there): trust X-Forwarded-* so OAuth2 redirect URIs use https and the real host
+  forward-headers-strategy: framework
 spring:
   datasource:
     url: ${JDBC_DATABASE_URL}

@@ -48,7 +48,9 @@ public class SecurityConfig {
             "/auth/login", "/auth/login/verify-otp", "/auth/register", "/auth/introspect",
             "/auth/refresh-token", "/auth/logout", "/auth/oauth2/exchange",
             "/users/register", "/v3/api-docs", "/swagger-ui/**",
-            "/swagger-ui.html", "/v3/api-docs/**", "/blogs/4-viewest", "/ws/**"
+            "/swagger-ui.html", "/v3/api-docs/**", "/blogs/4-viewest", "/ws/**",
+            // liveness for the container healthcheck and the CD smoke test (status only, no details)
+            "/actuator/health"
     };
 
     CustomOAuth2UserService customOAuth2UserService;
