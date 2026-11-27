@@ -6,6 +6,7 @@ import com.example.blogai.common.response.ApiResponse;
 import com.example.blogai.tag.dto.AddTagRequest;
 import com.example.blogai.tag.dto.TagResponse;
 import com.example.blogai.tag.dto.TagStatsResponse;
+import com.example.blogai.tag.dto.TagSuggestionResponse;
 
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
@@ -29,7 +30,17 @@ public class TagController {
                 .build();
     }
 
-    /** Tags are a curated list: only admins may add them (audit M-11). */
+    /** Autocomplete while writing: `q` is normalized like a stored tag; empty `q` gives popular tags. */
+    @GetMapping("/suggest")
+    public ApiResponse<List<TagSuggestionResponse>> suggest(
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "8") int limit) {
+        return ApiResponse.<List<TagSuggestionResponse>>builder()
+                .result(tagService.suggest(q, limit))
+                .build();
+    }
+
+    /** Curated tags (with a group) are added by admins: only (audit M-11); writers create free tags by using them on a post. */
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ApiResponse<TagResponse> addNewTag(@RequestBody @Valid AddTagRequest request){

@@ -73,6 +73,7 @@ public enum ErrorCode {
     TAG_GROUP_NAME_REQUIRED(7002, "Group name is required", HttpStatus.BAD_REQUEST),
     TAG_EXISTED(7003, "this tag is existed", HttpStatus.BAD_REQUEST),
     INVALID_TAG(7004, "tag invalid", HttpStatus.BAD_REQUEST),
+    TAG_LIMIT_EXCEEDED(7005, "A story can have up to 5 tags", HttpStatus.BAD_REQUEST),
 
     FILE_TOO_LARGE(8001, "File size exceeds the maximum allowed limit", HttpStatus.CONTENT_TOO_LARGE),
     FILE_UPLOAD_FAILED(8002, "File upload failed", HttpStatus.INTERNAL_SERVER_ERROR),

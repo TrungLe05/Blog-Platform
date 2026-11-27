@@ -109,6 +109,9 @@ Conventions you'll see everywhere:
 - Create and update endpoints take `multipart/form-data`. The cover file goes in the field named `coverImageUrl`, and tags are repeated `tags` fields.
 - `HtmlImageProcessor` (Jsoup) finds base64 `<img>` tags in the content, uploads them to Cloudinary under `blogs/{blogId}/images` and rewrites their `src`. `CloudinaryStorageService` owns the folder layout (`avatars/{userId}`, `blogs/{blogId}/cover`, `chat_files/{conversationId}`) and deletes a blog's folder together with the blog.
 - Views are deduplicated per user (`BlogView`), likes toggle (`BlogLike`), and tags join through `BlogTag` with composite keys.
+- Tags are free-form and stored once in a normalized spelling (`tag.TagNames.normalize`: lowercase ASCII, accents dropped, `[a-z0-9+#.]` joined by hyphens, so "Spring Boot" is `spring-boot`; the DB enforces it with `chk_tags_normalized`). The frontend `features/blog/utils/tagName.ts` and migration V25 apply the same rules; keep all three in sync.
+  - Saving a blog normalizes its tags, allows at most 5 (`TAG_LIMIT_EXCEEDED`), and creates unknown ones as free tags with no group (`TagRepository.insertIfAbsent`). Curated tags have a `group_name` shown on Explore; only admins add those (`POST /tags`).
+  - `GET /tags/suggest?q=&limit=` returns prefix matches first, then substring matches, ordered by published post count; with an empty `q` it returns popular tags. The editor's `features/editor/components/TagInput` combobox uses it.
 - `BlogHtmlSanitizer` (Jsoup) mirrors the editor's extensions. The only iframe it keeps is a YouTube embed player (`youtube.com`/`youtube-nocookie.com` `/embed/…`, see `YOUTUBE_EMBED`), and on `<code>`/`<pre>` it keeps only the `language-xxx` class. The frontend `sanitizeHtml` (DOMPurify) applies the same iframe rule.
 
 ### Realtime (STOMP over SockJS at `/ws`)

@@ -12,6 +12,7 @@ import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.follow.FollowRepository;
 import com.example.blogai.storage.CloudinaryStorageService;
 import com.example.blogai.tag.TagMapper;
+import com.example.blogai.tag.TagNames;
 import com.example.blogai.tag.TagRepository;
 import com.example.blogai.tag.entity.Tag;
 import com.example.blogai.user.UserMapper;
@@ -88,19 +89,24 @@ public class BlogService {
                 .orElseThrow(() -> new AppException(ErrorCode.BLOG_NOT_EXISTED));
     }
 
-    private Map<String, Tag> validateAndGetTags(Set<String> requestTags) {
-        Map<String, Tag> validTagMap = tagRepository.findAllByTagIn(requestTags)
+    /**
+     * Normalizes the requested tags ("Spring Boot" → "spring-boot"), creates the ones that do not
+     * exist yet (free tags, no group) and returns them by name.
+     */
+    private Map<String, Tag> resolveTags(Set<String> requestTags) {
+        Set<String> names = new LinkedHashSet<>();
+        for (String raw : requestTags == null ? Set.<String>of() : requestTags) {
+            String name = TagNames.normalize(raw);
+            if (!TagNames.isValid(name)) throw new AppException(ErrorCode.INVALID_TAG);
+            names.add(name);
+        }
+        if (names.size() > TagNames.MAX_PER_BLOG) throw new AppException(ErrorCode.TAG_LIMIT_EXCEEDED);
+        if (names.isEmpty()) return Map.of();
+
+        names.forEach(tagRepository::insertIfAbsent);
+        return tagRepository.findAllByTagIn(names)
                 .stream()
                 .collect(Collectors.toMap(Tag::getTag, t -> t));
-
-        Set<String> invalidTags = requestTags.stream()
-                .filter(t -> !validTagMap.containsKey(t))
-                .collect(Collectors.toSet());
-
-        if (!invalidTags.isEmpty()) {
-            throw new AppException(ErrorCode.INVALID_TAG);
-        }
-        return validTagMap;
     }
 
     private void saveBlogTags(Blog blog, Map<String, Tag> validTagMap) {
@@ -182,7 +188,7 @@ public class BlogService {
 
     private BlogResponse saveBlogFactory(CreateBlogRequest request, String userId, BlogStatus blogStatus){
         User author = findUser(userId);
-        Map<String, Tag> validTagMap = validateAndGetTags(request.getTags());
+        Map<String, Tag> validTagMap = resolveTags(request.getTags());
 
         // 1. Tạo blog rỗng trước → lấy blogId
         Blog blog = blogMapper.toBlog(request);
@@ -271,7 +277,7 @@ public class BlogService {
     @Transactional
     public BlogResponse updateBlog(UUID blogId, UpdateBlogRequest request, String currentUserId) {
         Blog blog = findOwnedBlog(blogId, currentUserId);
-        Map<String, Tag> validTagMap = validateAndGetTags(request.getTags());
+        Map<String, Tag> validTagMap = resolveTags(request.getTags());
 
         blogMapper.updateBlog(blog, request);
 
@@ -314,7 +320,10 @@ public class BlogService {
     }
 
     public List<BlogResponse> relatedBlog(Set<String> tags, UUID currentBlogId) {
-        return blogRepository.findBlogsByTagList(tags, currentBlogId, BlogStatus.PUBLISHED)
+        Set<String> names = tags.stream().map(TagNames::normalize).filter(TagNames::isValid)
+                .collect(Collectors.toSet());
+        if (names.isEmpty()) return List.of();
+        return blogRepository.findBlogsByTagList(names, currentBlogId, BlogStatus.PUBLISHED)
                 .stream()
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);

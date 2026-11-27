@@ -27,7 +27,15 @@ export interface BlogResponse {
 
 export interface TagResponse{
   tag: string
-  groupName: string
+  /** null for tags writers added themselves */
+  groupName: string | null
+}
+
+export interface TagSuggestion {
+  tag: string;
+  groupName: string | null;
+  /** published stories using the tag */
+  postCount: number;
 }
 
 export interface TagStatsResponse{

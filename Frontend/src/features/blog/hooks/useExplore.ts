@@ -65,7 +65,8 @@ export function useExplore() {
   }, [location.state]);
 
   const groups = useMemo(() => {
-    const uniqueGroups = [...new Set(tags.map((t) => t.groupName))];
+    // free tags (no group) are reachable through their posts, not the group chips
+    const uniqueGroups = [...new Set(tags.flatMap((t) => (t.groupName ? [t.groupName] : [])))];
     return ["All", ...uniqueGroups];
   }, [tags]);
 

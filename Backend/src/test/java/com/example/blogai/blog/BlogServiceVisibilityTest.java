@@ -149,7 +149,7 @@ class BlogServiceVisibilityTest {
 
     @Test
     void relatedOnlyQueriesPublishedBlogs() {
-        Set<String> tags = Set.of("Java");
+        Set<String> tags = Set.of("java");
         UUID current = UUID.randomUUID();
         when(blogRepository.findBlogsByTagList(tags, current, BlogStatus.PUBLISHED)).thenReturn(List.of());
 
