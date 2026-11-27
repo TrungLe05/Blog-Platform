@@ -5,7 +5,7 @@ import com.example.blogai.chat.dto.SendMessageRequest;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.common.response.ApiResponse;
-import com.example.blogai.storage.CloudinaryStorageService;
+import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.storage.FileUploadResponse;
 import com.example.blogai.user.entity.User;
 
@@ -38,7 +38,7 @@ import java.util.UUID;
 public class MessageController {
 
     MessageService messageService;
-     CloudinaryStorageService cloudinaryStorageService;
+     S3StorageService storageService;
 
     @GetMapping("{conversationId}")
     public ApiResponse<List<MessageResponse>> getMessages(
@@ -94,7 +94,7 @@ public class MessageController {
         }
 
         return ApiResponse.<FileUploadResponse>builder()
-                .result(cloudinaryStorageService.uploadChatFile(file, conversationId))
+                .result(storageService.uploadChatFile(file, conversationId))
                 .build();
     }
 
@@ -104,8 +104,8 @@ public class MessageController {
             @RequestParam String fileName,
             @AuthenticationPrincipal User user
     ) {
-        // Only proxy files from our own Cloudinary cloud (configured, not hard-coded)
-        if (!url.startsWith(messageService.cloudinaryPrefix())) {
+        // Only proxy files from our own bucket (configured, not hard-coded)
+        if (!storageService.isOwnUrl(url)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
 

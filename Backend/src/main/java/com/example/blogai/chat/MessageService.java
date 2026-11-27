@@ -11,14 +11,13 @@ import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.follow.FollowRepository;
 import com.example.blogai.realtime.NotificationPayload;
 import com.example.blogai.realtime.WebSocketService;
+import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.user.UserRepository;
 import com.example.blogai.user.entity.User;
 
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import lombok.experimental.NonFinal;
-import org.springframework.beans.factory.annotation.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -43,9 +42,7 @@ public class MessageService {
     MessageMapper messageMapper;
     FollowRepository followRepository;
 
-    @NonFinal
-    @Value("${cloudinary.cloud-name}")
-    String cloudName;
+    S3StorageService storageService;
 
     static final int MAX_PAGE_SIZE = 100;
 
@@ -82,7 +79,7 @@ public class MessageService {
         MessageType type = parseType(request.getType());
         // Attachments must point at files uploaded through /messages/upload/chat (audit M-6)
         if (type != MessageType.TEXT && (request.getFileUrl() == null
-                || !request.getFileUrl().startsWith(cloudinaryPrefix()))) {
+                || !storageService.isOwnUrl(request.getFileUrl()))) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
 
@@ -195,10 +192,5 @@ public class MessageService {
         } catch (IllegalArgumentException e) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
-    }
-
-    /** Files we host: https://res.cloudinary.com/{our cloud}/ */
-    public String cloudinaryPrefix() {
-        return "https://res.cloudinary.com/" + cloudName + "/";
     }
 }

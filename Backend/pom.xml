@@ -111,10 +111,11 @@
             <artifactId>spring-messaging</artifactId>
         </dependency>
 
+        <!-- ── OBJECT STORAGE (AWS S3) ────────────────── -->
         <dependency>
-            <groupId>com.cloudinary</groupId>
-            <artifactId>cloudinary-http44</artifactId>
-            <version>1.36.0</version>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.59.1</version>
         </dependency>
         <!-- ── SWAGGER / API DOCS ────────────────────── -->
         <dependency>

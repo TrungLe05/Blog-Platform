@@ -40,13 +40,12 @@ jobs:
           --health-retries 10
 
     # Placeholder values: the test only boots the Spring context against the
-    # Postgres service above; nothing calls Cloudinary, OpenRouter or OAuth.
+    # Postgres service above; nothing calls S3, OpenRouter or OAuth.
     env:
       JWT_SECRET: ci-only-0123456789abcdef01234567
       OPENROUTER_API_KEY: ci-placeholder
-      CLOUDINARY_CLOUD_NAME: ci-placeholder
-      CLOUDINARY_API_KEY: ci-placeholder
-      CLOUDINARY_API_SECRET: ci-placeholder
+      AWS_S3_BUCKET: ci-placeholder
+      AWS_REGION: ap-southeast-1
       GOOGLE_CLIENT_ID: ci-placeholder
       GOOGLE_CLIENT_SECRET: ci-placeholder
       GITHUB_CLIENT_ID_DEV: ci-placeholder

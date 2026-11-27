@@ -34,14 +34,14 @@ docker compose up -d db                # (repo root) Postgres :5432 admin/admin 
 ./mvnw test                            # unit + MockMvc integration tests (needs DB + env vars)
 ./mvnw test -Dtest=AuditRegressionFlowTest   # one class; -Dtest=Class#method for one test
 ```
-Surefire runs tests with `-Duser.timezone=UTC` (set in `pom.xml`), because Postgres 16 rejects the `Asia/Saigon` zone name and tests don't go through `main()`, which is where the app sets UTC. The context starts with dummy values for all env vars; Cloudinary only logs a failed ping.
+Surefire runs tests with `-Duser.timezone=UTC` (set in `pom.xml`), because Postgres 16 rejects the `Asia/Saigon` zone name and tests don't go through `main()`, which is where the app sets UTC. The context starts with dummy values for all env vars; S3 credentials are only resolved on the first upload.
 
 Test layout:
 - Plain Mockito unit tests: `*ServiceTest`, `BlogHtmlSanitizerTest`, `TotpServiceTest`.
 - `@SpringBootTest` + MockMvc flows that need Postgres: `AuthSessionFlowTest`, `AuditRegressionFlowTest`.
 - Each regression test names the audit ID it covers.
 
-Spring does not read `.env` by itself. The IntelliJ run config (`Backend/.run/BlogAIApplication.run.xml`) loads `$PROJECT_DIR$/.env` through the EnvFile option. From a shell, export the variables first: `JWT_SECRET`, `OPENROUTER_API_KEY`, `CLOUDINARY_CLOUD_NAME`/`_API_KEY`/`_API_SECRET`, `GOOGLE_CLIENT_ID`/`_SECRET`, `GITHUB_CLIENT_ID_DEV`/`GITHUB_CLIENT_SECRET_DEV`, and optionally `FRONTEND_URL` (default `http://localhost:5173`).
+Spring does not read `.env` by itself. The IntelliJ run config (`Backend/.run/BlogAIApplication.run.xml`) loads `$PROJECT_DIR$/.env` through the EnvFile option. From a shell, export the variables first: `JWT_SECRET`, `OPENROUTER_API_KEY`, `AWS_S3_BUCKET`/`AWS_REGION`/`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` (optional `AWS_S3_PUBLIC_URL`, `AWS_S3_ENDPOINT`), `GOOGLE_CLIENT_ID`/`_SECRET`, `GITHUB_CLIENT_ID_DEV`/`GITHUB_CLIENT_SECRET_DEV`, and optionally `FRONTEND_URL` (default `http://localhost:5173`).
 
 ### Frontend (run from `Frontend/`)
 ```bash
@@ -68,7 +68,7 @@ The aggregate `CI passed` job is the check to require in branch protection; it a
 Code is organized by feature under `com.example.blogai`. Business modules are `auth`, `twofactor`, `user`, `blog`, `tag`, `follow`, `chat` and `ai`. In each module, the controller, service, Spring Data repository and MapStruct mapper (`componentModel = "spring"`) sit at the package root; JPA entities and their enums go in `entity/`, and request/response DTOs and WebSocket payloads in `dto/`. Cross-cutting packages:
 - `common.{exception,response,validation,config}`: `AppException`/`ErrorCode`/`GlobalExceptionHandler`, `ApiResponse`/`PagedResponse`, `@ValidImage`, Swagger.
 - `security` (`SecurityConfig`, `CorsConfig`), `security.jwt` (filter, `JwtService`, token blacklist), `security.oauth2`.
-- `storage` (Cloudinary) and `realtime` (STOMP config and interceptor, `WebSocketService`, `NotificationPayload`).
+- `storage` (AWS S3: `S3Config`, `S3StorageService`) and `realtime` (STOMP config and interceptor, `WebSocketService`, `NotificationPayload`).
 
 New features get their own package with the same layout. Package names are all lowercase. Modules may use each other's repositories and entities (e.g. `blog` uses `user.UserRepository`).
 
@@ -107,7 +107,7 @@ Conventions you'll see everywhere:
 
 ### Blogs and media
 - Create and update endpoints take `multipart/form-data`. The cover file goes in the field named `coverImageUrl`, and tags are repeated `tags` fields.
-- `HtmlImageProcessor` (Jsoup) finds base64 `<img>` tags in the content, uploads them to Cloudinary under `blogs/{blogId}/images` and rewrites their `src`. `CloudinaryStorageService` owns the folder layout (`avatars/{userId}`, `blogs/{blogId}/cover`, `chat_files/{conversationId}`) and deletes a blog's folder together with the blog.
+- `HtmlImageProcessor` (Jsoup) finds base64 `<img>` tags in the content, uploads them to S3 under `blogs/{blogId}/images` and rewrites their `src`. `S3StorageService` owns the key layout (`avatars/{userId}/`, `blogs/{blogId}/cover/`, `blogs/{blogId}/images/`, `chat_files/{conversationId}/{uuid}/{name}`), serves files from `storage.s3.public-url` (default `https://{bucket}.s3.{region}.amazonaws.com`, so the bucket needs public `s3:GetObject`), and deletes a blog's prefix together with the blog. `isOwnUrl` decides what may be deleted, proxied by `/messages/download`, or sent as a chat attachment.
 - Views are deduplicated per user (`BlogView`), likes toggle (`BlogLike`), and tags join through `BlogTag` with composite keys.
 - Tags are free-form and stored once in a normalized spelling (`tag.TagNames.normalize`: lowercase ASCII, accents dropped, `[a-z0-9+#.]` joined by hyphens, so "Spring Boot" is `spring-boot`; the DB enforces it with `chk_tags_normalized`). The frontend `features/blog/utils/tagName.ts` and migration V25 apply the same rules; keep all three in sync.
   - Saving a blog normalizes its tags, allows at most 5 (`TAG_LIMIT_EXCEEDED`), and creates unknown ones as free tags with no group (`TagRepository.insertIfAbsent`). Curated tags have a `group_name` shown on Explore; only admins add those (`POST /tags`).
@@ -124,7 +124,7 @@ Conventions you'll see everywhere:
   - When `FollowService.follow` detects a mutual follow, it registers an `afterCommit` hook that calls `AsyncConversationService.createConversationAndNotify` (`@Async`; `@EnableAsync` is set on the application class). That method creates the conversation and sends `CHAT_UNLOCKED` to both users.
   - `ConversationService.createIfNotExists` is race-safe: the insert runs in a `REQUIRES_NEW` transaction, and a unique-index conflict re-reads the existing row.
 - All per-conversation endpoints go through `MessageService.requireParticipant`: read, mark read, upload, and typing. The typing receiver is derived on the server.
-- Attachments must start with `MessageService.cloudinaryPrefix()` (our cloud). Uploads accept only the extensions the UI offers, and no SVG.
+- Attachments must be files in our bucket (`S3StorageService.isOwnUrl`). Uploads accept only the extensions the UI offers, and no SVG.
 - Message history uses cursor pagination (`?limit=&before=`, limit capped at 100). `/messages/download` streams files from our cloud only.
 - STOMP CONNECT without a valid ACCESS token is rejected. Frontend `websocketStore.connect(token)` reconnects when the token changes.
 

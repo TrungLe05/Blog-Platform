@@ -5,7 +5,7 @@ import com.example.blogai.blog.entity.Blog;
 import com.example.blogai.blog.entity.BlogStatus;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
-import com.example.blogai.storage.CloudinaryStorageService;
+import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.tag.TagRepository;
 import com.example.blogai.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +33,7 @@ class BlogServiceOwnershipTest {
     @Mock BlogRepository blogRepository;
     @Mock BlogMapper blogMapper;
     @Mock TagRepository tagRepository;
-    @Mock CloudinaryStorageService cloudinaryStorageService;
+    @Mock S3StorageService storageService;
     @Mock HtmlImageProcessor htmlImageProcessor;
 
     @InjectMocks BlogService blogService;
@@ -75,7 +75,7 @@ class BlogServiceOwnershipTest {
 
         verify(blogRepository, never()).delete(any(Blog.class));
         verify(blogRepository, never()).deleteById(any());
-        verifyNoInteractions(cloudinaryStorageService);
+        verifyNoInteractions(storageService);
     }
 
     @Test
@@ -85,7 +85,7 @@ class BlogServiceOwnershipTest {
         blogService.deleteBlog(blogId, authorId);
 
         verify(blogRepository).delete(blog);
-        verify(cloudinaryStorageService).deleteBlogFolder(blogId.toString());
+        verify(storageService).deleteBlogFolder(blogId.toString());
     }
 
     @Test
@@ -95,7 +95,7 @@ class BlogServiceOwnershipTest {
         assertThatThrownBy(() -> blogService.deleteBlog(blogId, authorId))
                 .isInstanceOfSatisfying(AppException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.BLOG_NOT_EXISTED));
-        verifyNoInteractions(cloudinaryStorageService);
+        verifyNoInteractions(storageService);
     }
 
     @Test
@@ -119,7 +119,7 @@ class BlogServiceOwnershipTest {
                 .satisfies(BlogServiceOwnershipTest::assertAccessDenied);
 
         // Rejected before the entity is touched: no mapping, no image upload, no save
-        verifyNoInteractions(blogMapper, tagRepository, htmlImageProcessor, cloudinaryStorageService);
+        verifyNoInteractions(blogMapper, tagRepository, htmlImageProcessor, storageService);
         verify(blogRepository, never()).save(any());
     }
 
