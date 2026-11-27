@@ -53,11 +53,11 @@ npm run lint       # eslint flat config
 There is no frontend test runner. `npm run lint` must report 0 errors (CI gate); warnings are tolerated. `Frontend/.env` must define `VITE_API_BASE_URL` including the context path, e.g. `http://localhost:8082/api/v1`. Axios, SockJS (`/ws`) and the OAuth2 redirects (`/oauth2/authorization/{google|github}`) are all built from it.
 
 ### CI
-`.github/workflows/ci.yml` runs on PRs into `develop` and does real work only when the source branch is `feature/*`. The jobs live in the reusable `checks.yml` (also called by CD):
+`.github/workflows/ci.yml` runs on PRs into `develop` (source must be `feature/*`) and into `main` (source must be `develop`, same repo). The jobs live in the reusable `checks.yml` (also called by CD):
 - `backend`: `./mvnw verify` against a Postgres service, with placeholder env values. `OPENROUTER_API_KEY` must be at least 10 characters, otherwise `AIProviderService.init()` crashes.
 - `frontend`: `npm ci`, `npm run lint`, `npm run build`.
 
-The aggregate `CI passed` job is the check to require in branch protection; it also fails for non-`feature/*` sources. ESLint must stay at 0 errors; warnings are allowed. `Frontend/skills/` is excluded from lint.
+The aggregate `CI passed` job is the check both rulesets (`protect-develop`, `protect-main`) require; it also fails for any other source branch, so a PR into `main` would wait forever if `ci.yml` stopped triggering on `main`. ESLint must stay at 0 errors; warnings are allowed. `Frontend/skills/` is excluded from lint.
 
 ### Deployment (CD)
 `.github/workflows/cd.yml` delivers to one EC2 host; the full AWS setup (VPC, RDS, EC2, IAM role, GitHub secrets) is in `docs/deploy-aws.md`.

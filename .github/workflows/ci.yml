@@ -1,12 +1,14 @@
 name: CI
 
-# Runs on pull requests into develop. The real work only runs when the PR comes
-# from a feature/* branch; the final "CI passed" job is the single check that
-# branch protection on develop should require. The jobs themselves live in
-# checks.yml, which cd.yml reuses before a release.
+# Runs on pull requests into develop and main. The final "CI passed" job is the single check that
+# the protect-develop and protect-main rulesets require. Allowed sources:
+#   develop ← feature/*          (one branch per task)
+#   main    ← develop            (release; same repository, not a fork)
+# Any other PR skips the checks and fails "CI passed". The jobs themselves live in checks.yml,
+# which cd.yml reuses before a release.
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -16,10 +18,19 @@ concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  ALLOWED_SOURCE: >-
+    ${{ (github.base_ref == 'develop' && startsWith(github.head_ref, 'feature/'))
+     || (github.base_ref == 'main' && github.head_ref == 'develop'
+         && github.event.pull_request.head.repo.full_name == github.repository) }}
+
 jobs:
   checks:
     name: Checks
-    if: startsWith(github.head_ref, 'feature/')
+    if: >-
+      (github.base_ref == 'develop' && startsWith(github.head_ref, 'feature/'))
+      || (github.base_ref == 'main' && github.head_ref == 'develop'
+          && github.event.pull_request.head.repo.full_name == github.repository)
     uses: ./.github/workflows/checks.yml
 
   ci-passed:
@@ -29,12 +40,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # head_ref is chosen by the PR author, so pass it via env, never inline in the script
-      - name: Require feature/* source branch
-        if: ${{ !startsWith(github.head_ref, 'feature/') }}
+      - name: Require an allowed source branch
+        if: ${{ env.ALLOWED_SOURCE != 'true' }}
         env:
+          BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
         run: |
-          echo "::error::Pull requests into develop must come from a feature/* branch (got '$HEAD_REF')."
+          if [ "$BASE_REF" = "main" ]; then
+            echo "::error::Pull requests into main must come from develop (got '$HEAD_REF')."
+          else
+            echo "::error::Pull requests into develop must come from a feature/* branch (got '$HEAD_REF')."
+          fi
           exit 1
 
       - name: Require all jobs to succeed
