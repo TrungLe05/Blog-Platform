@@ -26,7 +26,6 @@ import lombok.experimental.NonFinal;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import java.time.Duration;
 import java.util.Map;
 
 @RestController
@@ -41,6 +40,8 @@ public class AuthController {
 
     OAuthExchangeStore oAuthExchangeStore;
 
+    RefreshTokenCookie refreshTokenCookie;
+
     @NonFinal
     String emailClaim = "email";
 
@@ -53,42 +54,41 @@ public class AuthController {
             throw new AppException(ErrorCode.CODE_EXPIRED);
         }
 
-        // refreshToken vẫn đi qua cookie httpOnly như cũ — không cần frontend
-        // cầm giá trị này, trình duyệt tự gửi kèm khi gọi API refresh sau này.
-        ResponseCookie refreshTokenCookie = ResponseCookie.from("refreshToken", entry.refreshToken())
-                .httpOnly(true)
-                .secure(true)
-                .sameSite("None")
-                .path("/")
-                .maxAge(Duration.ofDays(7))
-                .build();
-        response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookie.toString());
+        if (entry.requires2FA()) {
+            // no session yet: the client continues at /auth/login/verify-otp with this temp token
+            return ApiResponse.<Map<String, String>>builder()
+                    .result(Map.of("require2FA", "true", "tempToken", entry.tempToken()))
+                    .build();
+        }
+
+        refreshTokenCookie.write(response, entry.refreshToken());
 
         // accessToken trả qua response body — không qua URL, không qua log.
-//        return ResponseEntity.ok(Map.of("accessToken", entry.accessToken()));
         return ApiResponse.<Map<String, String>>builder()
                 .result(Map.of("accessToken", entry.accessToken()))
                 .build();
     }
     @PostMapping("/register")
-    public ApiResponse<UserResponse> register(@RequestBody RegisterRequest request){
+    public ApiResponse<UserResponse> register(@RequestBody @Valid RegisterRequest request){
         return ApiResponse.<UserResponse>builder()
                 .result(authService.register(request))
                 .build();
     }
 
     @PostMapping("/login")
-    public ApiResponse<AuthResponse> login(@RequestBody @Valid LoginRequest request){
+    public ApiResponse<AuthResponse> login(@RequestBody @Valid LoginRequest request, HttpServletResponse response){
         return ApiResponse.<AuthResponse>builder()
-                .result(authService.login(request))
+                .result(moveRefreshTokenToCookie(authService.login(request), response))
                 .build();
     }
     @PostMapping("/login/verify-otp")
     public ApiResponse<AuthResponse> verifyLoginOtp(
-            @RequestBody @Valid VerifyLoginOtpRequest req
+            @RequestBody @Valid VerifyLoginOtpRequest req,
+            HttpServletResponse response
     ) {
         return ApiResponse.<AuthResponse>builder()
-                .result(authService.verifyLoginOtp(req.getTempToken(), req.getOtpCode()))
+                .result(moveRefreshTokenToCookie(
+                        authService.verifyLoginOtp(req.getTempToken(), req.getOtpCode()), response))
                 .build();
     }
 
@@ -99,9 +99,14 @@ public class AuthController {
                 .build();
     }
 
+    /** Always succeeds: revokes whatever tokens are present and clears the refresh cookie. */
     @PostMapping("/logout")
-    public ApiResponse<Void> logout(HttpServletRequest request) {
-        authService.logout(request);
+    public ApiResponse<Void> logout(
+            HttpServletRequest request,
+            @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
+            HttpServletResponse response) {
+        authService.logout(request, refreshToken);
+        refreshTokenCookie.clear(response);
         return ApiResponse.<Void>builder()
                 .result(null)
                 .message("logout successfully")
@@ -110,27 +115,25 @@ public class AuthController {
 
     @PostMapping("/refresh-token")
     public ApiResponse<AuthResponse> refreshToken(
-            @CookieValue(name = "refreshToken", required = false) String refreshTokenCookie,
+            @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
             HttpServletResponse httpResponse
             ) {
-        if (refreshTokenCookie == null || refreshTokenCookie.isBlank()) {
+        if (refreshToken == null || refreshToken.isBlank()) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
-        var response = authService.refreshToken(refreshTokenCookie);
-        if(response.getRefreshToken()!=null){
-            ResponseCookie refreshTokenCookieNew = ResponseCookie.from("refreshToken", response.getRefreshToken())
-                    .httpOnly(true)
-                    .secure(true)
-                    .sameSite("None")
-                    .path("/")
-                    .maxAge(Duration.ofDays(7))
-                    .build();
-            httpResponse.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookieNew.toString());
-        }
         return ApiResponse.<AuthResponse>builder()
-                .result(response)
+                .result(moveRefreshTokenToCookie(authService.refreshToken(refreshToken), httpResponse))
                 .build();
+    }
+
+    /** Puts the refresh token (if any) into the httpOnly cookie and removes it from the body. */
+    private AuthResponse moveRefreshTokenToCookie(AuthResponse auth, HttpServletResponse response) {
+        if (auth.getRefreshToken() != null) {
+            refreshTokenCookie.write(response, auth.getRefreshToken());
+            auth.setRefreshToken(null);
+        }
+        return auth;
     }
 
     @GetMapping("/me")

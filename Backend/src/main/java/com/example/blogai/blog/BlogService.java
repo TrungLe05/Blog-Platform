@@ -10,8 +10,9 @@ import com.example.blogai.blog.entity.BlogTagId;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.follow.FollowRepository;
-import com.example.blogai.storage.CloudinaryStorageService;
+import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.tag.TagMapper;
+import com.example.blogai.tag.TagNames;
 import com.example.blogai.tag.TagRepository;
 import com.example.blogai.tag.entity.Tag;
 import com.example.blogai.user.UserMapper;
@@ -40,18 +41,43 @@ public class BlogService {
     BlogRepository blogRepository;
     BlogMapper blogMapper;
     UserRepository userRepository;
-    CloudinaryStorageService cloudinaryStorageService;
+    S3StorageService storageService;
     UserMapper userMapper;
     TagRepository tagRepository;
     BlogTagRepository blogTagRepository;
     TagMapper tagMapper;
     HtmlImageProcessor htmlImageProcessor;
+    BlogHtmlSanitizer blogHtmlSanitizer;
     BlogLikeRepository blogLikeRepository;
     BlogViewRepository blogViewRepository;
     FollowRepository followRepository;
 
 
     // ==================== PRIVATE HELPERS ====================
+
+    /** Blog đã tồn tại và người gọi là tác giả, nếu không ném lỗi trước khi sửa gì. */
+    private Blog findOwnedBlog(UUID blogId, String currentUserId) {
+        Blog blog = findBlog(blogId);
+        if (currentUserId == null
+                || !blog.getAuthor().getId().equals(UUID.fromString(currentUserId))) {
+            throw new AppException(ErrorCode.POST_ACCESS_DENIED);
+        }
+        return blog;
+    }
+
+    /**
+     * Blog mà người gọi được phép xem: bài đã publish, hoặc bài nháp của chính họ.
+     * Nháp của người khác trả BLOG_NOT_EXISTED để không lộ cả việc bài tồn tại.
+     */
+    private Blog findVisibleBlog(UUID blogId, String currentUserId) {
+        Blog blog = findBlog(blogId);
+        boolean isAuthor = currentUserId != null
+                && blog.getAuthor().getId().equals(UUID.fromString(currentUserId));
+        if (blog.getStatus() != BlogStatus.PUBLISHED && !isAuthor) {
+            throw new AppException(ErrorCode.BLOG_NOT_EXISTED);
+        }
+        return blog;
+    }
 
     private User findUser(String userId) {
         return userRepository.findById(UUID.fromString(userId))
@@ -63,19 +89,24 @@ public class BlogService {
                 .orElseThrow(() -> new AppException(ErrorCode.BLOG_NOT_EXISTED));
     }
 
-    private Map<String, Tag> validateAndGetTags(Set<String> requestTags) {
-        Map<String, Tag> validTagMap = tagRepository.findAllByTagIn(requestTags)
+    /**
+     * Normalizes the requested tags ("Spring Boot" → "spring-boot"), creates the ones that do not
+     * exist yet (free tags, no group) and returns them by name.
+     */
+    private Map<String, Tag> resolveTags(Set<String> requestTags) {
+        Set<String> names = new LinkedHashSet<>();
+        for (String raw : requestTags == null ? Set.<String>of() : requestTags) {
+            String name = TagNames.normalize(raw);
+            if (!TagNames.isValid(name)) throw new AppException(ErrorCode.INVALID_TAG);
+            names.add(name);
+        }
+        if (names.size() > TagNames.MAX_PER_BLOG) throw new AppException(ErrorCode.TAG_LIMIT_EXCEEDED);
+        if (names.isEmpty()) return Map.of();
+
+        names.forEach(tagRepository::insertIfAbsent);
+        return tagRepository.findAllByTagIn(names)
                 .stream()
                 .collect(Collectors.toMap(Tag::getTag, t -> t));
-
-        Set<String> invalidTags = requestTags.stream()
-                .filter(t -> !validTagMap.containsKey(t))
-                .collect(Collectors.toSet());
-
-        if (!invalidTags.isEmpty()) {
-            throw new AppException(ErrorCode.INVALID_TAG);
-        }
-        return validTagMap;
     }
 
     private void saveBlogTags(Blog blog, Map<String, Tag> validTagMap) {
@@ -95,7 +126,7 @@ public class BlogService {
     private String uploadCoverImage(MultipartFile file, String blogId) {
         try {
             if (file != null && !file.isEmpty()) {
-                return cloudinaryStorageService.uploadCoverImage(file, blogId); // gọi method mới trong S3Service
+                return storageService.uploadCoverImage(file, blogId);
             }
         } catch (IOException e) {
             throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
@@ -148,13 +179,16 @@ public class BlogService {
 
     @Transactional
     public BlogResponse savePublish(CreateBlogRequest request, String userId) {
+        if (request.getCoverImageUrl() == null || request.getCoverImageUrl().isEmpty()) {
+            throw new AppException(ErrorCode.BLOG_COVER_IMAGE_REQUIRED);
+        }
         return saveBlogFactory(request, userId, BlogStatus.PUBLISHED);
     }
 
 
     private BlogResponse saveBlogFactory(CreateBlogRequest request, String userId, BlogStatus blogStatus){
         User author = findUser(userId);
-        Map<String, Tag> validTagMap = validateAndGetTags(request.getTags());
+        Map<String, Tag> validTagMap = resolveTags(request.getTags());
 
         // 1. Tạo blog rỗng trước → lấy blogId
         Blog blog = blogMapper.toBlog(request);
@@ -169,7 +203,7 @@ public class BlogService {
         // 2. Process & upload ảnh trong content theo blogId
         String processedContent = htmlImageProcessor
                 .processAndUploadImages(request.getContent(), userId, blogId);
-        blog.setContent(processedContent);
+        blog.setContent(blogHtmlSanitizer.sanitize(processedContent));
 
         // 3. Upload cover image theo blogId
         String coverUrl = uploadCoverImage(request.getCoverImageUrl(), blogId);
@@ -185,7 +219,7 @@ public class BlogService {
     }
 
     public List<BlogResponse> getAllBlogs() {
-        return blogRepository.findAll().stream()
+        return blogRepository.findByStatusOrderByCreatedAtDesc(BlogStatus.PUBLISHED).stream()
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);
                     response.setTags(getTagsByBlogId(blog.getId()));
@@ -220,7 +254,7 @@ public class BlogService {
     }
 
     public BlogResponse getBlogByBlogId(UUID blogId, String currentUserId) {
-        Blog blog = findBlog(blogId);
+        Blog blog = findVisibleBlog(blogId, currentUserId);
         UUID uid = currentUserId != null ? UUID.fromString(currentUserId) : null;
 
         BlogResponse response = buildResponse(blog, uid);
@@ -241,20 +275,20 @@ public class BlogService {
     }
 
     @Transactional
-    public BlogResponse updateBlog(UUID blogId, UpdateBlogRequest request) {
-        Blog blog = findBlog(blogId);
-        Map<String, Tag> validTagMap = validateAndGetTags(request.getTags());
+    public BlogResponse updateBlog(UUID blogId, UpdateBlogRequest request, String currentUserId) {
+        Blog blog = findOwnedBlog(blogId, currentUserId);
+        Map<String, Tag> validTagMap = resolveTags(request.getTags());
 
         blogMapper.updateBlog(blog, request);
 
         String processedContent = htmlImageProcessor
                 .processAndUploadImages(request.getContent(), blog.getAuthor().getId().toString(), blogId.toString());
-        blog.setContent(processedContent);
+        blog.setContent(blogHtmlSanitizer.sanitize(processedContent));
 
         // Update cover image
         String imageUrl = uploadCoverImage(request.getCoverImageUrl(), blogId.toString());
         if (imageUrl != null) {
-            if (blog.getCoverImageUrl() != null) cloudinaryStorageService.delete(blog.getCoverImageUrl());
+            if (blog.getCoverImageUrl() != null) storageService.delete(blog.getCoverImageUrl());
             blog.setCoverImageUrl(imageUrl);
         }
 
@@ -266,23 +300,30 @@ public class BlogService {
         return response;
     }
 
-    public void deleteBlog(UUID blogId) {
-        // Xóa DB
-        blogRepository.deleteById(blogId);
+    public void deleteBlog(UUID blogId, String currentUserId) {
+        Blog blog = findOwnedBlog(blogId, currentUserId);
 
-        // Xóa toàn bộ ảnh trên S3 chỉ 1 dòng
-        cloudinaryStorageService.deleteBlogFolder(blogId.toString());
+        // Xóa DB
+        blogRepository.delete(blog);
+
+        // Xóa toàn bộ ảnh của blog trên S3 (blogs/{blogId}/)
+        storageService.deleteBlogFolder(blogId.toString());
     }
-    public BlogResponse publishBlog(UUID blogId) {
-        Blog blog = findBlog(blogId);
+    public BlogResponse publishBlog(UUID blogId, String currentUserId) {
+        Blog blog = findOwnedBlog(blogId, currentUserId);
         if (BlogStatus.PUBLISHED.equals(blog.getStatus())) return null;
+        // drafts may be saved without a cover, published posts need one
+        if (blog.getCoverImageUrl() == null) throw new AppException(ErrorCode.BLOG_COVER_IMAGE_REQUIRED);
         blog.setStatus(BlogStatus.PUBLISHED);
         blogRepository.save(blog);
         return buildResponse(blog);
     }
 
     public List<BlogResponse> relatedBlog(Set<String> tags, UUID currentBlogId) {
-        return blogRepository.findBlogsByTagList(tags, currentBlogId)
+        Set<String> names = tags.stream().map(TagNames::normalize).filter(TagNames::isValid)
+                .collect(Collectors.toSet());
+        if (names.isEmpty()) return List.of();
+        return blogRepository.findBlogsByTagList(names, currentBlogId, BlogStatus.PUBLISHED)
                 .stream()
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);
@@ -295,12 +336,12 @@ public class BlogService {
 
     @Transactional
     public BlogResponse toggleLike(UUID blogId, String userId) {
+        Blog blog = findVisibleBlog(blogId, userId);
         UUID uid = UUID.fromString(userId);
         int deleted = blogLikeRepository.deleteByIdBlogIdAndIdUserId(blogId, uid);
         if (deleted == 0) {
             blogLikeRepository.likeIfNotExists(blogId, uid);
         }
-        Blog blog = findBlog(blogId);
         BlogResponse response = buildResponse(blog);
         response.setTags(getTagsByBlogId(blogId));
         setLikeInfo(response, blogId, userId);
@@ -309,7 +350,7 @@ public class BlogService {
 
     @Transactional
     public int incrementView(UUID blogId, String currentUserId) {
-        Blog blog = findBlog(blogId);
+        Blog blog = findVisibleBlog(blogId, currentUserId);
 
         // Guest không đăng nhập → không tăng
         if (currentUserId == null) return blog.getViewCount();
@@ -331,7 +372,7 @@ public class BlogService {
     }
 
     public List<BlogResponse> get4BlogViewest(){
-        var blog = blogRepository.getFourBlogMostViewer();
+        var blog = blogRepository.findTop4ByStatusOrderByViewCountDesc(BlogStatus.PUBLISHED);
         return blog.stream().map(b -> {
             var response = buildResponse(b);
             setLikeInfo(response, b.getId(), null);

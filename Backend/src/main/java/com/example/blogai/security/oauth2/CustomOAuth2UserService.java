@@ -44,7 +44,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
         // xử lý riêng cho github vì email có thể null
         if("github".equalsIgnoreCase(registrationId)){
-            String email = (String) oAuth2User.getAttribute("user");
+            String email = (String) oAuth2User.getAttribute("email");
             if(email == null || email.isBlank()){
                 email = fetchGithubPrimaryEmail(userRequest);
                 attributes.put("email", email);

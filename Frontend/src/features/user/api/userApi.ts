@@ -26,9 +26,8 @@ export const userApi = {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
-  getAllUser: () => {
-    return axiosClient.get<ApiResponse<User[]>>("/users");
-  },
+  getUserById: (userId: string) =>
+    axiosClient.get<ApiResponse<User>>(`/users/${userId}`),
   /**
    * Tìm kiếm user theo keyword với phân trang, thực hiện server-side.
    * Gọi sau khi user ngừng gõ (debounce 300ms ở hook).

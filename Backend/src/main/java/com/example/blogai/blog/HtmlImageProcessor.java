@@ -1,6 +1,6 @@
 package com.example.blogai.blog;
 
-import com.example.blogai.storage.CloudinaryStorageService;
+import com.example.blogai.storage.S3StorageService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +14,7 @@ import java.util.Base64;
 @Slf4j
 public class HtmlImageProcessor {
 
-    private final CloudinaryStorageService cloudinaryStorageService;
+    private final S3StorageService storageService;
 
     public String processAndUploadImages(String htmlContent, String userId, String blogId) {
         if (htmlContent == null || htmlContent.isBlank()) return htmlContent;
@@ -32,11 +32,10 @@ public class HtmlImageProcessor {
                     String base64Data = parts[1];
 
                     String contentType = meta.substring(5, meta.indexOf(";"));
-                    String extension = "." + contentType.split("/")[1];
                     byte[] bytes = Base64.getDecoder().decode(base64Data);
 
                     // Upload theo blogId
-                    String url = cloudinaryStorageService.uploadBytes(bytes, contentType, userId, blogId, "image" + extension);
+                    String url = storageService.uploadBytes(bytes, contentType, blogId);
                     img.attr("src", url);
 
                     log.info("Replaced base64 image → {}", url);

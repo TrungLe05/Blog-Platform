@@ -4,7 +4,8 @@ import useAuthStore from "@/features/auth/stores/authStore";
 import React, { useRef, useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ShieldCheck, ArrowLeft, Loader2, Key } from "lucide-react";
+import { ShieldCheck, Loader2, Key } from "lucide-react";
+import Logo from "@/shared/components/common/Logo";
 
 const TwoFactorPage: React.FC = () => {
   const [mode, setMode] = useState<"otp" | "recovery">("otp");
@@ -38,9 +39,8 @@ const TwoFactorPage: React.FC = () => {
       try {
         // const tempToken = localStorage.getItem("temp-token") ?? "";
         const res = await authApi.verifyLoginOtp({ otpCode: code, tempToken });
-        const { token, refreshToken } = res.data.result;
+        const { token } = res.data.result;
 
-        localStorage.setItem("refreshToken", refreshToken);
         setAuth(token, "", null);
 
         const { data } = await userApi.getMe();
@@ -99,51 +99,36 @@ const TwoFactorPage: React.FC = () => {
   const isOtpComplete = otpValue.length === 6;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#ebf4f5] dark:bg-zinc-950 p-6 font-sans">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <span className="font-black text-2xl text-[#0d0d0d] dark:text-white font-display">
-            Blog<span className="text-[#d32f2f]">AI</span>
-          </span>
-        </div>
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <header className="flex h-15 items-center border-b border-border px-6">
+        <Logo />
+      </header>
 
-        {/* Card */}
-        <div className="bg-white dark:bg-zinc-900 border-[3px] border-[#0d0d0d] dark:border-zinc-600 shadow-[6px_6px_0_#0d0d0d] dark:shadow-[6px_6px_0_#52525b] p-9">
-          {/* Header */}
-          <div className="flex flex-col items-center gap-3 mb-7">
-            <span
-              className={`w-13 h-13 flex items-center justify-center text-white border-[3px] border-[#0d0d0d] dark:border-zinc-600 transition-all
-                ${error ? "bg-[#d32f2f] shadow-[4px_4px_0_#7f0d12]" : "bg-[#0d0d0d] dark:bg-zinc-700 shadow-[4px_4px_0_#d32f2f]"}`}
-              style={{ width: 52, height: 52 }}
-            >
-              {mode === "recovery" ? (
-                <Key size={22} />
-              ) : (
-                <ShieldCheck size={24} />
-              )}
-            </span>
-            <div className="text-center">
-              <h2
-                className="font-black text-xl text-[#0d0d0d] dark:text-white mb-1 font-display"
-                style={{ letterSpacing: "-0.01em" }}
-              >
-                {mode === "otp" ? "Two-Factor Auth" : "Recovery Code"}
-              </h2>
-              <p className="text-xs text-[#666] dark:text-zinc-400 font-sans">
-                {mode === "otp"
-                  ? "Enter the 6-digit code from your authenticator app"
-                  : "Enter one of your saved recovery codes"}
-              </p>
-            </div>
+      <main className="flex flex-1 items-center justify-center px-6 py-12">
+        <div className="flex w-full max-w-[420px] flex-col items-center gap-6 text-center">
+          <span
+            className={`flex size-14 items-center justify-center rounded-2xl transition-colors ${
+              error ? "bg-danger-soft text-danger" : "bg-brand-soft text-brand"
+            }`}
+          >
+            {mode === "recovery" ? <Key size={24} /> : <ShieldCheck size={26} />}
+          </span>
+          <div className="flex flex-col gap-2">
+            <h1 className="text-[26px] font-bold tracking-tight">
+              {mode === "otp" ? "Enter your 6-digit code" : "Use a recovery code"}
+            </h1>
+            <p className="text-[15px] leading-relaxed text-muted-foreground">
+              {mode === "otp"
+                ? "Open your authenticator app. The code changes every 30 seconds."
+                : "Enter one of the codes you saved when you turned on 2FA. Each works once."}
+            </p>
           </div>
 
-          {/* ── OTP mode ── */}
-          {mode === "otp" && (
+          {mode === "otp" ? (
             <>
               <div
                 onClick={() => hiddenInputRef.current?.focus()}
-                className="flex gap-2 justify-center mb-2.5 cursor-text relative"
+                className="relative flex cursor-text justify-center gap-2"
               >
                 <input
                   ref={hiddenInputRef}
@@ -155,181 +140,98 @@ const TwoFactorPage: React.FC = () => {
                   onBlur={() => setFocused(false)}
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  className="absolute opacity-0 pointer-events-none w-px h-px"
+                  aria-label="6-digit code"
+                  className="pointer-events-none absolute h-px w-px opacity-0"
                 />
                 {Array.from({ length: 6 }).map((_, i) => {
-                  const isCursor =
-                    focused && i === otpValue.length && !isOtpComplete;
+                  const isCursor = focused && i === otpValue.length && !isOtpComplete;
                   const hasValue = !!otpValue[i];
                   return (
                     <div
                       key={i}
-                      className={`flex items-center justify-center font-black select-none transition-all
-                        ${
-                          error
-                            ? "border-[3px] border-[#d32f2f] bg-red-50 dark:bg-red-950/30 text-[#d32f2f]"
-                            : isCursor
-                              ? "border-[3px] border-[#0d0d0d] dark:border-zinc-400 bg-[#f2fbfc] dark:bg-zinc-800 text-[#0d0d0d] dark:text-white shadow-[3px_3px_0_#d32f2f]"
-                              : hasValue
-                                ? "border-[3px] border-[#0d0d0d] dark:border-zinc-500 bg-[#f2fbfc] dark:bg-zinc-800 text-[#0d0d0d] dark:text-white"
-                                : "border-[3px] border-[#ccc] dark:border-zinc-600 bg-white dark:bg-zinc-800 text-[#0d0d0d] dark:text-white"
-                        }`}
-                      style={{ width: 48, height: 58, fontSize: "1.5rem" }}
+                      aria-hidden="true"
+                      className={`flex h-[60px] w-[52px] select-none items-center justify-center rounded-[10px] border bg-background font-mono text-2xl font-medium transition-colors ${
+                        i === 3 ? "ml-2" : ""
+                      } ${
+                        error
+                          ? "border-danger text-danger"
+                          : isCursor
+                            ? "border-2 border-brand"
+                            : hasValue
+                              ? "border-foreground/40"
+                              : "border-subtle-foreground/50"
+                      }`}
                     >
                       {hasValue ? (
                         otpValue[i]
                       ) : isCursor ? (
-                        <span
-                          className="block bg-[#0d0d0d] dark:bg-white"
-                          style={{
-                            width: 2,
-                            height: 28,
-                            animation: "blink 1s step-end infinite",
-                          }}
-                        />
+                        <span className="block h-7 w-0.5 animate-pulse bg-foreground" />
                       ) : null}
                     </div>
                   );
                 })}
               </div>
 
-              <style>{`@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
-
-              {/* Progress dots */}
-              <div className="flex justify-center gap-1.5 mb-5">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <span
-                    key={i}
-                    className={`w-1.5 h-1.5 rounded-full transition-colors
-                      ${
-                        i < otpValue.length
-                          ? error
-                            ? "bg-[#d32f2f]"
-                            : "bg-[#0d0d0d] dark:bg-white"
-                          : "bg-[#ddd] dark:bg-zinc-600"
-                      }`}
-                  />
-                ))}
-              </div>
-
               {error && (
-                <p className="text-center text-xs text-[#d32f2f] font-semibold mb-4">
-                  Incorrect code — please try again.
+                <p role="alert" className="-mt-2 text-sm text-danger">
+                  That code didn't work. Try the current one.
                 </p>
               )}
 
-              {/* Submit */}
               <button
+                type="button"
                 onClick={() => doVerify(otpValue)}
                 disabled={!isOtpComplete || loading}
-                className={`w-full flex items-center justify-center gap-2 py-3 font-black text-xs uppercase tracking-widest text-white transition-all mb-3
-                  ${
-                    isOtpComplete && !loading
-                      ? "bg-[#0d0d0d] dark:bg-zinc-200 dark:text-zinc-900 border-[3px] border-[#0d0d0d] dark:border-zinc-200 shadow-[4px_4px_0_#d32f2f] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#d32f2f] cursor-pointer"
-                      : "bg-[#aaa] dark:bg-zinc-600 border-[3px] border-[#aaa] dark:border-zinc-600 cursor-not-allowed"
-                  }`}
+                className="btn btn-primary btn-lg w-full"
               >
-                {loading ? (
-                  <>
-                    <Loader2 size={15} className="animate-spin" /> Verifying...
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck size={15} /> Verify Code
-                  </>
-                )}
+                {loading && <Loader2 size={16} className="animate-spin" />}
+                {loading ? "Verifying…" : "Verify and sign in"}
               </button>
-
-              {/* Switch to recovery */}
-              <button
-                onClick={() => switchMode("recovery")}
-                className="w-full flex items-center justify-center gap-1.5 py-2.5 font-bold text-xs uppercase tracking-[0.08em] text-[#666] dark:text-zinc-400 bg-transparent border-2 border-[#ddd] dark:border-zinc-700 hover:border-[#0d0d0d] dark:hover:border-zinc-400 hover:text-[#0d0d0d] dark:hover:text-white transition-all cursor-pointer mb-2.5"
-              >
-                <Key size={13} /> Use a recovery code instead
+              <button type="button" onClick={() => switchMode("recovery")} className="text-sm text-brand hover:underline">
+                Use a recovery code instead
               </button>
             </>
-          )}
-
-          {/* ── Recovery mode ── */}
-          {mode === "recovery" && (
+          ) : (
             <>
-              {/* Info box */}
-              <div className="bg-red-50 dark:bg-red-950/30 border-2 border-[#d32f2f] p-3 mb-4">
-                <p className="text-xs text-[#7f0d12] dark:text-red-400 leading-relaxed">
-                  Recovery codes were provided when you enabled 2FA. Each code
-                  can only be used once. Format:{" "}
-                  <code className="font-bold">XXXX-XXXX-XXXX</code>
-                </p>
-              </div>
-
               <input
                 type="text"
+                aria-label="Recovery code"
                 placeholder="XXXX-XXXX-XXXX"
                 value={recoveryCode}
                 onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
                 onKeyDown={(e) => e.key === "Enter" && doVerify(recoveryCode)}
                 autoFocus
-                className={`w-full py-3.5 font-mono font-bold text-lg text-center tracking-widest outline-none border-[3px] mb-4 transition-all focus:shadow-[4px_4px_0_#0d0d0d] dark:focus:shadow-[4px_4px_0_#52525b]
-                  ${
-                    error
-                      ? "border-[#d32f2f] bg-red-50 dark:bg-red-950/30 text-[#d32f2f]"
-                      : "border-[#0d0d0d] dark:border-zinc-600 bg-white dark:bg-zinc-800 text-[#0d0d0d] dark:text-white"
-                  }`}
+                aria-invalid={error || undefined}
+                className="input h-14 text-center font-mono text-lg tracking-widest"
               />
-
               {error && (
-                <p className="text-center text-xs text-[#d32f2f] font-semibold mb-3">
+                <p role="alert" className="-mt-2 text-sm text-danger">
                   Invalid or already used recovery code.
                 </p>
               )}
-
-              {/* Submit */}
               <button
+                type="button"
                 onClick={() => doVerify(recoveryCode)}
                 disabled={!recoveryCode.trim() || loading}
-                className={`w-full flex items-center justify-center gap-2 py-3 font-black text-xs uppercase tracking-widest text-white transition-all mb-3
-                  ${
-                    recoveryCode.trim() && !loading
-                      ? "bg-[#0d0d0d] dark:bg-zinc-200 dark:text-zinc-900 border-[3px] border-[#0d0d0d] dark:border-zinc-200 shadow-[4px_4px_0_#d32f2f] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#d32f2f] cursor-pointer"
-                      : "bg-[#aaa] dark:bg-zinc-600 border-[3px] border-[#0d0d0d] dark:border-zinc-600 cursor-not-allowed"
-                  }`}
+                className="btn btn-primary btn-lg w-full"
               >
-                {loading ? (
-                  <>
-                    <Loader2 size={15} className="animate-spin" /> Verifying...
-                  </>
-                ) : (
-                  <>
-                    <Key size={15} /> Use Recovery Code
-                  </>
-                )}
+                {loading && <Loader2 size={16} className="animate-spin" />}
+                {loading ? "Verifying…" : "Sign in with recovery code"}
               </button>
-
-              {/* Switch back to OTP */}
-              <button
-                onClick={() => switchMode("otp")}
-                className="w-full flex items-center justify-center gap-1.5 py-2.5 font-bold text-xs uppercase tracking-[0.08em] text-[#666] dark:text-zinc-400 bg-transparent border-2 border-[#ddd] dark:border-zinc-700 hover:border-[#0d0d0d] dark:hover:border-zinc-400 hover:text-[#0d0d0d] dark:hover:text-white transition-all cursor-pointer mb-2.5"
-              >
-                <ShieldCheck size={13} /> Use authenticator app instead
+              <button type="button" onClick={() => switchMode("otp")} className="text-sm text-brand hover:underline">
+                Use the authenticator app instead
               </button>
             </>
           )}
 
-          {/* Back to login */}
-          <button
-            onClick={() => navigate("/login")}
-            className="w-full flex items-center justify-center gap-1.5 py-2.5 font-bold text-xs uppercase tracking-[0.08em] text-[#666] dark:text-zinc-400 bg-transparent border-2 border-[#ddd] dark:border-zinc-700 hover:border-[#0d0d0d] dark:hover:border-zinc-400 hover:text-[#0d0d0d] dark:hover:text-white transition-all cursor-pointer"
-          >
-            <ArrowLeft size={13} /> Back to Login
-          </button>
+          <p className="text-sm text-muted-foreground">
+            This step expires 5 minutes after you signed in.{" "}
+            <button type="button" onClick={() => navigate("/login")} className="text-brand hover:underline">
+              Back to sign in
+            </button>
+          </p>
         </div>
-
-        <p className="text-center text-xs text-[#999] dark:text-zinc-600 mt-4 font-sans">
-          {mode === "otp"
-            ? "Code refreshes every 30 seconds · Works with Google Authenticator & Authy"
-            : "Each recovery code can only be used once"}
-        </p>
-      </div>
+      </main>
     </div>
   );
 };

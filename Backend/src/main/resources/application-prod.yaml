@@ -1,5 +1,7 @@
 server:
   port: ${PORT:8080}
+  # behind Caddy (TLS ends there): trust X-Forwarded-* so OAuth2 redirect URIs use https and the real host
+  forward-headers-strategy: framework
 spring:
   datasource:
     url: ${JDBC_DATABASE_URL}
@@ -12,7 +14,8 @@ spring:
         sslmode: require
   jpa:
     hibernate:
-      ddl-auto: update
+      # Flyway owns the schema; Hibernate only checks it matches (was update, audit M-14)
+      ddl-auto: validate
   flyway:
     enabled: true
     baseline-on-migrate: true

@@ -2,68 +2,88 @@ package com.example.blogai.common.exception;
 
 import com.example.blogai.common.response.ApiResponse;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import java.util.Objects;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
+/**
+ * Every error answers with the HTTP status declared on its {@link ErrorCode}
+ * (it used to be 400 for everything, audit M-9) and the usual {code, message} body.
+ */
+@Slf4j
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(exception = RuntimeException.class)
-    public ResponseEntity<ApiResponse<Void>> handlingRuntimeException(RuntimeException e){
-        ApiResponse<Void> response = new ApiResponse<Void>();
-
-        response.setCode(ErrorCode.UNCATEGORIZED_EXCEPTION.getCode());
-        response.setMessage(ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage());
-        return ResponseEntity.badRequest().body(response);
-    }
-
-    @ExceptionHandler(exception = AppException.class)
-    public ResponseEntity<ApiResponse<Void>> handlingAppException(AppException e){
+    private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode code) {
         ApiResponse<Void> response = new ApiResponse<>();
-
-        response.setCode(e.getErrorCode().getCode());
-        response.setMessage(e.getErrorCode().getMessage());
-
-        return ResponseEntity.badRequest().body(response);
+        response.setCode(code.getCode());
+        response.setMessage(code.getMessage());
+        return ResponseEntity.status(code.getHttpStatus()).body(response);
     }
 
+    @ExceptionHandler(AppException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingAppException(AppException e) {
+        ErrorCode code = e.getErrorCode() != null ? e.getErrorCode() : ErrorCode.UNCATEGORIZED_EXCEPTION;
+        return respond(code);
+    }
+
+    /** @PreAuthorize failures; without this they fell into the RuntimeException handler. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingAccessDenied(AccessDeniedException e) {
+        return respond(ErrorCode.FORBIDDEN);
+    }
+
+    /** Bean-validation messages are ErrorCode names; anything else becomes INVALID_REQUEST. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingMethodArgumentNotValidException(MethodArgumentNotValidException e) {
+        FieldError fieldError = e.getFieldError();
+        ErrorCode code = ErrorCode.INVALID_REQUEST;
+        if (fieldError != null && fieldError.getDefaultMessage() != null) {
+            try {
+                code = ErrorCode.valueOf(fieldError.getDefaultMessage());
+            } catch (IllegalArgumentException ignored) {
+                // default message is not one of our codes (e.g. a built-in constraint message)
+            }
+        }
+        return respond(code);
+    }
+
+    @ExceptionHandler({
+            MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class,
+            MethodArgumentTypeMismatchException.class,
+            HttpMessageNotReadableException.class,
+    })
+    public ResponseEntity<ApiResponse<Void>> handlingBadRequest(Exception e) {
+        return respond(ErrorCode.INVALID_REQUEST);
+    }
+
+    /** Constraint violations are not always duplicate emails (that's checked explicitly in AuthService). */
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiResponse<Void>> handlingDataIntegrityViolationException(
-            DataIntegrityViolationException e) {
-
-        ApiResponse<Void> response = new ApiResponse<>();
-        response.setCode(ErrorCode.EMAIL_ALREADY_EXISTED.getCode());
-        response.setMessage(ErrorCode.EMAIL_ALREADY_EXISTED.getMessage());
-
-        return ResponseEntity.badRequest().body(response);
+    public ResponseEntity<ApiResponse<Void>> handlingDataIntegrityViolationException(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        return respond(ErrorCode.DATA_CONFLICT);
     }
 
-
-    @ExceptionHandler(exception = MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Void>> handlingMethodArgumentNotValidException(MethodArgumentNotValidException e){
-        String enumKey = Objects.requireNonNull(e.getFieldError()).getDefaultMessage();
-        ErrorCode errorCode = ErrorCode.valueOf(enumKey);
-
-        ApiResponse<Void> response = new ApiResponse<>();
-        response.setCode(errorCode.getCode());
-        response.setMessage(errorCode.getMessage());
-
-        return ResponseEntity.badRequest().body(response);
-
-    }
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    @ResponseStatus(HttpStatus.CONTENT_TOO_LARGE)
-    public ApiResponse<Void> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e) {
-        return ApiResponse.<Void>builder()
-                .code(ErrorCode.FILE_TOO_LARGE.getCode())
-                .message("File size exceeds the maximum allowed limit")
-                .build();
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e) {
+        return respond(ErrorCode.FILE_TOO_LARGE);
+    }
+
+    /** Unexpected failures: 500, logged with the stack trace instead of silently returning 400. */
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingRuntimeException(RuntimeException e) {
+        log.error("Unhandled exception", e);
+        return respond(ErrorCode.UNCATEGORIZED_EXCEPTION);
     }
 }

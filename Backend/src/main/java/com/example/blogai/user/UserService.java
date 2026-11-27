@@ -1,11 +1,10 @@
 package com.example.blogai.user;
 
-import com.example.blogai.auth.dto.RegisterRequest;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.common.response.PagedResponse;
 import com.example.blogai.follow.FollowRepository;
-import com.example.blogai.storage.CloudinaryStorageService;
+import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.storage.UploadType;
 import com.example.blogai.user.dto.ChangePasswordRequest;
 import com.example.blogai.user.dto.UpdateProfileRequest;
@@ -37,21 +36,13 @@ public class UserService {
 
     PasswordEncoder passwordEncoder;
 
-    CloudinaryStorageService cloudinaryStorageService;
+    S3StorageService storageService;
 
     FollowRepository followRepository;
-    public UserResponse createUser(RegisterRequest request) {
-        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTED);
-        }
-        User user = userMapper.toUser(request);
-        user.setPasswordHash(passwordEncoder.encode(request.getPasswordHash()));
-        return userMapper.toResponse(userRepository.save(user));
-    }
-
     public UserResponse getUser(UUID userId, UUID currentUserId) {
         var user = userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-        return userMapper.toResponse(user, followRepository.existsByFollowerIdAndFollowingId(userId, currentUserId));
+        // "following" = the current user follows this profile (was reversed)
+        return userMapper.toResponse(user, followRepository.existsByFollowerIdAndFollowingId(currentUserId, userId));
     }
 
     public UserResponse getMe(String email){
@@ -69,14 +60,14 @@ public class UserService {
         // Upload avatar nếu có
         try {
             if (request.getAvatarUrl() != null && !request.getAvatarUrl().isEmpty()) {
-                // Xóa avatar cũ
-                if (user.getAvatarUrl() != null) {
-                    cloudinaryStorageService.delete(user.getAvatarUrl());
-                }
-                String avatarUrl = cloudinaryStorageService.upload(
+                // Upload trước, chỉ xoá avatar cũ khi đã có ảnh mới — nếu upload lỗi user vẫn giữ ảnh cũ.
+                // Avatar từ Google/GitHub không nằm trong bucket nên không xoá.
+                String oldAvatar = user.getAvatarUrl();
+                String avatarUrl = storageService.upload(
                         request.getAvatarUrl(), user.getId().toString(), UploadType.AVATAR);
                 user.setAvatarUrl(avatarUrl);
                 user.setAvatarCustomized(true);
+                storageService.delete(oldAvatar); // only files in our bucket are deleted
             }
         } catch (IOException e) {
             throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
@@ -91,7 +82,7 @@ public class UserService {
         if(!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash()))
             throw new AppException(ErrorCode.CURRENT_PASSWORD_INCORRECT);
 
-        if(!request.getNewPassword().equalsIgnoreCase(request.getConfirmPassword()))
+        if(!request.getNewPassword().equals(request.getConfirmPassword()))
             throw new AppException(ErrorCode.PASSWORD_CONFIRMATION_MISMATCH);
 
         userMapper.updatePasswordUser(user, request);

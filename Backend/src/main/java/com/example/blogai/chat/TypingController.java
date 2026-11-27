@@ -1,9 +1,11 @@
 package com.example.blogai.chat;
 
+import com.example.blogai.chat.entity.Conversation;
+import com.example.blogai.common.exception.AppException;
+
 import com.example.blogai.chat.dto.ChatMessagePayload;
 import com.example.blogai.chat.dto.TypingPayload;
 import com.example.blogai.realtime.WebSocketService;
-import com.example.blogai.user.UserService;
 import com.example.blogai.user.entity.User;
 
 import lombok.AccessLevel;
@@ -23,16 +25,28 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TypingController {
     WebSocketService webSocketService;
-    UserService userService;
+    MessageService messageService;
     @MessageMapping("/typing")
     public void handleTyping(
             @Payload TypingPayload payload,
             @AuthenticationPrincipal UsernamePasswordAuthenticationToken auth) {
-        log.info("Typing..........");
+        if (auth == null || payload.getConversationId() == null) return;
         User sender = (User) auth.getPrincipal();
 
+        // Only participants may signal typing, and only to the other participant of that
+        // conversation; the client-supplied receiverId is ignored.
+        Conversation conv;
+        try {
+            conv = messageService.requireParticipant(UUID.fromString(payload.getConversationId()), sender.getId());
+        } catch (AppException | IllegalArgumentException e) {
+            return;
+        }
+        UUID receiverId = conv.getParticipantA().getId().equals(sender.getId())
+                ? conv.getParticipantB().getId()
+                : conv.getParticipantA().getId();
+
         webSocketService.sendToUser(
-                UUID.fromString(payload.getReceiverId()),
+                receiverId,
                 "/queue/messages",
                 ChatMessagePayload.builder()
                         .type(payload.isTyping() ? "TYPING" : "STOP_TYPING")

@@ -74,7 +74,7 @@ public class TwoFactorController {
             @AuthenticationPrincipal User currentUser,
             @RequestBody @Valid ConfirmTotpRequest req
     ) {
-        if (!totpService.verifyCode(currentUser.getTotpSecret(), req.getOtpCode())) {
+        if (!totpService.verifyAndConsume(currentUser, req.getOtpCode())) {
             throw new AppException(ErrorCode.INVALID_OTP);
         }
 

@@ -84,6 +84,10 @@ public class User implements UserDetails {
     @Column(name = "totp_verified", nullable = false)
     private boolean totpVerified = false;
 
+    /** Last TOTP time step accepted; a code from this step or earlier is rejected (no replay). */
+    @Column(name = "totp_last_used_step")
+    private Long totpLastUsedStep;
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of();

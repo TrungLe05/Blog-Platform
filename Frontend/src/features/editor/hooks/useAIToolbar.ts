@@ -143,6 +143,9 @@ export function useAIToolbar({
 }: UseAIToolbarOptions) {
   const [state, setState] = useState<AIToolbarState>(DEFAULT_STATE);
   const abortRef = useRef<AbortController | null>(null);
+  // Incremented by every new request and by closing the toolbar: a reply that comes back for an
+  // older request (or after the selection was dropped) is ignored instead of filling an empty state.
+  const requestId = useRef(0);
 
   // ── Lấy vị trí toolbar dựa trên DOM selection (dùng cho Tiptap/contenteditable) ──
   const getToolbarPosition = useCallback((): AIToolbarPosition | null => {
@@ -245,9 +248,9 @@ export function useAIToolbar({
     async (instruction: AIInstruction) => {
       if (!state.selectedText) return;
 
-      // Hủy request cũ nếu có
       abortRef.current?.abort();
       abortRef.current = new AbortController();
+      const id = ++requestId.current;
 
       setState((prev) => ({
         ...prev,
@@ -262,12 +265,14 @@ export function useAIToolbar({
           instruction,
           fieldType,
         );
+        if (id !== requestId.current) return;
         setState((prev) => ({
           ...prev,
           isLoading: false,
           result: data.result,
         }));
       } catch (err: unknown) {
+        if (id !== requestId.current) return;
         if ((err as { name?: string }).name === "CanceledError") return;
         toast.error("AI rewrite failed. Please try again.");
         setState((prev) => ({
@@ -319,6 +324,7 @@ export function useAIToolbar({
 
   // ── Discard: đóng panel ──
   const discardResult = useCallback(() => {
+    requestId.current++;
     setState((prev) => ({
       ...prev,
       result: null,
@@ -329,6 +335,7 @@ export function useAIToolbar({
 
   // ── Đóng toolbar hoàn toàn ──
   const closeToolbar = useCallback(() => {
+    requestId.current++;
     setState({ ...DEFAULT_STATE });
   }, []);
 

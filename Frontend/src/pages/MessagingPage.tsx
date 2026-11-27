@@ -1,3 +1,4 @@
+import Header from "@/app/layouts/Header";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {  MessageCircle } from "lucide-react";
@@ -130,7 +131,7 @@ export default function MessagingPage() {
     try {
       await loadMessages(conv.id);
     } catch {
-      toast.error("Không thể tải tin nhắn");
+      toast.error("Could not load messages");
     }
     inputRef.current?.focus();
   }, []);
@@ -213,7 +214,7 @@ export default function MessagingPage() {
       updateLastMessage(
         selectedConv.id,
         type === "IMAGE"
-          ? "Đã gửi ảnh"
+          ? "Sent an image"
           : type === "FILE"
             ? `File: ${fileData?.fileName}`
             : content,
@@ -221,7 +222,7 @@ export default function MessagingPage() {
         user?.id ?? "",
       );
     } catch {
-      toast.error("Không thể gửi");
+      toast.error("Could not send the message");
       removeOptimistic(optimisticId);
     } finally {
       if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
@@ -269,18 +270,14 @@ export default function MessagingPage() {
     <>
       {isLoading && <LoadingSpinner />}
       <style>{`@keyframes typingBounce { 0%,60%,100%{transform:translateY(0);opacity:0.5} 30%{transform:translateY(-6px);opacity:1} }`}</style>
-      <div className=" h-screen flex bg-[#ebf4f5] dark:bg-zinc-950 font-sans">
-        {/* ── BODY ── */}
-        <div className="flex flex-1 overflow-hidden">
-          {/* Conversation List:
-              - Mobile (< sm): absolute, full width, z-index trên để che chat. Ẩn khi mobilePanel=chat.
-              - Desktop (≥ sm): fixed sidebar 288px, luôn hiển thị. */}
+      <div className="flex h-dvh flex-col bg-background text-foreground">
+        <Header />
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {/* List: full width on mobile until a conversation is open; fixed sidebar from sm up */}
           <div
-            className={`
-              shrink-0 flex flex-col bg-white dark:bg-zinc-900 border-r-[3px] border-[#0d0d0d] dark:border-zinc-700
-              sm:w-72 sm:flex
-              ${mobilePanel === "list" ? "flex w-full" : "hidden"}
-            `}
+            className={`shrink-0 flex-col border-r border-border sm:flex sm:w-80 lg:w-[360px] ${
+              mobilePanel === "list" ? "flex w-full" : "hidden"
+            }`}
           >
             <ConversationList
               conversations={filteredConvs}
@@ -292,13 +289,7 @@ export default function MessagingPage() {
             />
           </div>
 
-          {/* Chat Area: full width trên mobile khi mobilePanel=chat */}
-          <div
-            className={`
-              flex-1 flex flex-col overflow-hidden
-              ${mobilePanel === "chat" ? "flex" : "hidden sm:flex"}
-            `}
-          >
+          <div className={`min-w-0 flex-1 flex-col overflow-hidden ${mobilePanel === "chat" ? "flex" : "hidden sm:flex"}`}>
             {selectedConv ? (
               <ChatWindow
                 conv={selectedConv}
@@ -325,12 +316,13 @@ export default function MessagingPage() {
                 }}
               />
             ) : (
-              <div className="hidden sm:flex flex-col items-center justify-center flex-1 gap-4 bg-[#ebf4f5] dark:bg-zinc-950">
-                <div className="w-20 h-20 flex items-center justify-center bg-white dark:bg-zinc-800 border-[3px] border-[#0d0d0d] dark:border-zinc-600 shadow-[6px_6px_0_#0d0d0d]">
-                  <MessageCircle size={36} className="text-[#d32f2f]" />
-                </div>
-                <p className="text-lg font-display font-bold uppercase tracking-widest text-[#0d0d0d] dark:text-white">
-                  Select a conversation
+              <div className="hidden flex-1 flex-col items-center justify-center gap-3 bg-surface/40 text-center sm:flex">
+                <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                  <MessageCircle size={26} />
+                </span>
+                <p className="text-base font-semibold">Your messages</p>
+                <p className="max-w-xs text-sm text-muted-foreground">
+                  Pick a conversation. Chat opens with writers who follow you back.
                 </p>
               </div>
             )}

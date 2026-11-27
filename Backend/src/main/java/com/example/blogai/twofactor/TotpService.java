@@ -2,6 +2,8 @@ package com.example.blogai.twofactor;
 
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
+import com.example.blogai.user.UserRepository;
+import com.example.blogai.user.entity.User;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
@@ -19,6 +21,7 @@ import java.io.ByteArrayOutputStream;
 import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 
@@ -28,7 +31,9 @@ import java.util.Base64;
 @Slf4j
 public class TotpService {
 
-    static final String ISSUER = "BlogAI";
+    UserRepository userRepository;
+
+    static final String ISSUER = "Codequill";
 
     public String generateSecret() {
         byte[] bytes = new byte[20];
@@ -36,7 +41,7 @@ public class TotpService {
         return new Base32().encodeToString(bytes).replace("=", "");
     }
 
-    public String buildOtpauthUri(String email, String secret) {
+    public String buildOtpAuthUri(String email, String secret) {
         return String.format(
                 "otpauth://totp/%s:%s?secret=%s&issuer=%s&algorithm=SHA1&digits=6&period=30",
                 ISSUER,
@@ -59,16 +64,38 @@ public class TotpService {
         }
     }
 
-    public boolean verifyCode(String secret, String inputCode) {
-        long timeStep = System.currentTimeMillis() / 1000L / 30;
-        for (int delta = -1; delta <= 2; delta++) {
+    /**
+     * Verifies a 6-digit code for the user's secret and consumes it: the matched time step is
+     * stored, so the same code (or an older one) can't be replayed. Accepts ±1 step (±30s).
+     */
+    public boolean verifyAndConsume(User user, String inputCode) {
+        if (user.getTotpSecret() == null || inputCode == null) return false;
+        long step = matchStep(user.getTotpSecret(), inputCode.trim(), System.currentTimeMillis());
+        if (step < 0) return false;
+        Long lastUsed = user.getTotpLastUsedStep();
+        if (lastUsed != null && step <= lastUsed) return false;
+        user.setTotpLastUsedStep(step);
+        userRepository.save(user);
+        return true;
+    }
+
+    /** Time step whose code equals inputCode within ±1 step of nowMillis, or -1. */
+    long matchStep(String secret, String inputCode, long nowMillis) {
+        if (!inputCode.matches("[0-9]{6}")) return -1;
+        long current = nowMillis / 1000L / 30;
+        byte[] input = inputCode.getBytes(StandardCharsets.US_ASCII);
+        for (long step = current - 1; step <= current + 1; step++) {
             try {
-                if (generateTotp(secret, timeStep + delta).equals(inputCode)) {
-                    return true;
-                }
+                byte[] expected = generateTotp(secret, step).getBytes(StandardCharsets.US_ASCII);
+                if (MessageDigest.isEqual(expected, input)) return step;
             } catch (Exception ignored) {}
         }
-        return false;
+        return -1;
+    }
+
+    /** Code for the given time step; package-visible for tests. */
+    String codeAt(String secret, long nowMillis) throws Exception {
+        return generateTotp(secret, nowMillis / 1000L / 30);
     }
 
     private String generateTotp(String secret, long timeStep) throws Exception {

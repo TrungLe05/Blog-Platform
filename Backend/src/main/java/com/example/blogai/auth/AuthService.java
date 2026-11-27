@@ -26,7 +26,6 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import java.time.Instant;
 import java.util.UUID;
 
 @Service
@@ -48,6 +47,11 @@ public class AuthService {
     UserMapper userMapper;
 
     RecoveryCodeService recoveryCodeService;
+
+    static final int MAX_OTP_ATTEMPTS = 5;
+
+    /** Wrong-OTP count per temp token (jti); entries go away on success or lockout. */
+    java.util.Map<String, Integer> otpAttempts = new java.util.concurrent.ConcurrentHashMap<>();
     public UserResponse register(RegisterRequest request) {
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTED);
@@ -59,14 +63,12 @@ public class AuthService {
 
     // Login step 1: Verify email and password
     public AuthResponse login(LoginRequest request){
-        var user = userRepository.findByEmail(
-                request.getEmail()).orElseThrow(
-                () -> new AppException(ErrorCode.USER_NOT_EXISTED)
-        );
-
-        if(!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())){
-            throw new AppException(ErrorCode.PASSWORD_INCORRECT);
-        }
+        // Same error for unknown email and wrong password, so login can't be used to probe
+        // which emails are registered (audit M-12). OAuth-only users have no password hash.
+        var user = userRepository.findByEmail(request.getEmail())
+                .filter(u -> u.getPasswordHash() != null
+                        && passwordEncoder.matches(request.getPassword(), u.getPasswordHash()))
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
 
         if(user.isTotpVerified()){
             return AuthResponse.builder()
@@ -84,16 +86,15 @@ public class AuthService {
     // Login step 2: verify OTP
     public AuthResponse verifyLoginOtp(String tempToken, String otpCode) {
         JWTClaimsSet jwtClaimsSet;
-        // verify token
+        String tokenType;
         try{
             jwtClaimsSet = jwtService.verifyToken(tempToken);
-
-        }catch(AppException e){
+            tokenType = jwtClaimsSet.getStringClaim("tokenType");
+        }catch(AppException | java.text.ParseException e){
             throw new AppException(ErrorCode.TOKEN_INVALID);
         }
         // verify type token must be tempToken(TEMP_2FA)
-        String tokenType = jwtService.extractTokenType(tempToken);
-        if(!"TEMP_2FA".equals(tokenType)){
+        if(!"TEMP_2FA".equals(tokenType) || otpCode == null){
             throw new AppException(ErrorCode.TOKEN_INVALID);
         }
 
@@ -109,10 +110,23 @@ public class AuthService {
             verified = recoveryCodeService.verifyAndConsume(user, otpCode);
         } else {
             // OTP thông thường
-            verified = totpService.verifyCode(user.getTotpSecret(), otpCode);
+            verified = totpService.verifyAndConsume(user, otpCode);
         }
 
-        if (!verified) throw new AppException(ErrorCode.INVALID_OTP);
+        String jti = jwtClaimsSet.getJWTID();
+        if (!verified) {
+            // At most MAX_OTP_ATTEMPTS wrong codes per temp token, then the token is burned
+            // and the user has to log in with the password again (audit H-7: brute force).
+            if (otpAttempts.merge(jti, 1, Integer::sum) >= MAX_OTP_ATTEMPTS) {
+                otpAttempts.remove(jti);
+                revokeQuietly(tempToken);
+            }
+            throw new AppException(ErrorCode.INVALID_OTP);
+        }
+
+        // Single use: the temp token can't be exchanged for a second session
+        otpAttempts.remove(jti);
+        revokeQuietly(tempToken);
 
         return AuthResponse.builder()
                 .token(jwtService.generateToken(user))
@@ -121,16 +135,34 @@ public class AuthService {
     }
 
 
-    public void logout(HttpServletRequest request){
-        JWTClaimsSet claims = jwtService.extractClaimsFromRequest(request);
+    /**
+     * Revokes the access token from the Authorization header and the refresh token from the
+     * cookie, whichever are present and still valid. Never fails, so the client can always
+     * finish logging out (e.g. when the access token has already expired).
+     */
+    public void logout(HttpServletRequest request, String refreshToken){
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            revokeQuietly(authHeader.substring(7));
+        }
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            revokeQuietly(refreshToken);
+        }
+    }
 
-
-        invalidatedTokenRepository.save(
-                InvalidatedToken.builder()
-                        .id(claims.getJWTID())
-                        .expiryTime(Instant.parse(claims.getExpirationTime().toString()))
-                        .build()
-        );
+    private void revokeQuietly(String token) {
+        try {
+            JWTClaimsSet claims = jwtService.verifyToken(token);
+            invalidatedTokenRepository.save(
+                    InvalidatedToken.builder()
+                            .id(claims.getJWTID())
+                            .expiryTime(claims.getExpirationTime().toInstant())
+                            .build()
+            );
+        } catch (AppException e) {
+            // already expired, revoked or malformed: nothing left to revoke
+            log.debug("Skip revoking token on logout: {}", e.getErrorCode());
+        }
     }
 
     public AuthResponse refreshToken(String refreshToken){

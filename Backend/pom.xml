@@ -111,10 +111,11 @@
             <artifactId>spring-messaging</artifactId>
         </dependency>
 
+        <!-- ── OBJECT STORAGE (AWS S3) ────────────────── -->
         <dependency>
-            <groupId>com.cloudinary</groupId>
-            <artifactId>cloudinary-http44</artifactId>
-            <version>1.36.0</version>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.59.1</version>
         </dependency>
         <!-- ── SWAGGER / API DOCS ────────────────────── -->
         <dependency>
@@ -253,6 +254,14 @@
                     <url>jdbc:postgresql://localhost:5432/BlogAI</url>
                     <user>admin</user>
                     <password>admin</password>
+                </configuration>
+            </plugin>
+            <plugin>
+                <!-- Postgres 16 rejects the JVM zone name Asia/Saigon; tests don't run main(), which sets UTC -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Duser.timezone=UTC</argLine>
                 </configuration>
             </plugin>
             <plugin>

@@ -13,6 +13,7 @@ public enum ErrorCode {
     INVALID_REQUEST(1001, "Invalid request", HttpStatus.BAD_REQUEST),
     UNAUTHORIZED(1002, "Unauthorized", HttpStatus.UNAUTHORIZED),
     FORBIDDEN(1003, "You do not have permission to access this resource", HttpStatus.FORBIDDEN),
+    DATA_CONFLICT(1004, "The request conflicts with existing data", HttpStatus.CONFLICT),
     NOT_FOUND(1004, "Resource not found", HttpStatus.NOT_FOUND),
     METHOD_NOT_ALLOWED(1005, "Method not allowed", HttpStatus.METHOD_NOT_ALLOWED),
     TOO_MANY_REQUESTS(1006, "Too many requests, please try again later", HttpStatus.TOO_MANY_REQUESTS),
@@ -40,8 +41,9 @@ public enum ErrorCode {
     PASSWORD_TOO_SHORT(2021, "Password must be at least 8 characters", HttpStatus.BAD_REQUEST),
     PASSWORD_INCORRECT(2022, "Incorrect password", HttpStatus.UNAUTHORIZED),
     PASSWORD_TOO_WEAK(2023, "Password is too weak", HttpStatus.BAD_REQUEST),
-    CURRENT_PASSWORD_INCORRECT(2024, "current password incorrect", HttpStatus.UNAUTHORIZED),
+    CURRENT_PASSWORD_INCORRECT(2024, "current password incorrect", HttpStatus.BAD_REQUEST),
     PASSWORD_CONFIRMATION_MISMATCH(2025, "Password confirmation does not match", HttpStatus.BAD_REQUEST),
+    INVALID_CREDENTIALS(2026, "Incorrect email or password", HttpStatus.UNAUTHORIZED),
 
     // ===== AUTH =====
     TOKEN_INVALID(3001, "Token is invalid", HttpStatus.UNAUTHORIZED),
@@ -71,9 +73,10 @@ public enum ErrorCode {
     TAG_GROUP_NAME_REQUIRED(7002, "Group name is required", HttpStatus.BAD_REQUEST),
     TAG_EXISTED(7003, "this tag is existed", HttpStatus.BAD_REQUEST),
     INVALID_TAG(7004, "tag invalid", HttpStatus.BAD_REQUEST),
+    TAG_LIMIT_EXCEEDED(7005, "A story can have up to 5 tags", HttpStatus.BAD_REQUEST),
 
     FILE_TOO_LARGE(8001, "File size exceeds the maximum allowed limit", HttpStatus.CONTENT_TOO_LARGE),
-    FILE_UPLOAD_FAILED(8002, "File upload failed", HttpStatus.FORBIDDEN),
+    FILE_UPLOAD_FAILED(8002, "File upload failed", HttpStatus.INTERNAL_SERVER_ERROR),
     CANNOT_FOLLOW_YOURSELF(9001, "you can't follow yourself", HttpStatus.BAD_REQUEST),
     NOT_MUTUAL_FOLLOW(9002, "user not mutual follow", HttpStatus.BAD_REQUEST),
     ALREADY_FOLLOWED(9003, "you already followed this user", HttpStatus.BAD_REQUEST),

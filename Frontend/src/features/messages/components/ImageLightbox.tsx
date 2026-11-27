@@ -64,13 +64,13 @@ export default function ImageLightbox({
             onClick={() =>
               downloadFile(current.url, current.fileName ?? "image.jpg")
             }
-            className="w-8 h-8 flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"
+            className="flex size-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/20"
           >
             <Download size={16} />
           </button>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"
+            className="flex size-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/20"
           >
             <X size={16} />
           </button>
@@ -84,7 +84,7 @@ export default function ImageLightbox({
             e.stopPropagation();
             onNavigate(currentIndex - 1);
           }}
-          className="absolute left-4 w-10 h-10 flex items-center justify-center bg-black/50 text-white hover:bg-black/80 transition-colors cursor-pointer z-10"
+          className="absolute left-4 z-10 flex size-11 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/80"
         >
           <ChevronLeft size={24} />
         </button>
@@ -106,7 +106,7 @@ export default function ImageLightbox({
             e.stopPropagation();
             onNavigate(currentIndex + 1);
           }}
-          className="absolute right-4 w-10 h-10 flex items-center justify-center bg-black/50 text-white hover:bg-black/80 transition-colors cursor-pointer z-10"
+          className="absolute right-4 z-10 flex size-11 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/80"
         >
           <ChevronRight size={24} />
         </button>
@@ -122,7 +122,7 @@ export default function ImageLightbox({
             <button
               key={idx}
               onClick={() => onNavigate(idx)}
-              className={`w-12 h-12 shrink-0 border-2 transition-all cursor-pointer overflow-hidden
+              className={`size-12 shrink-0 overflow-hidden rounded-md border-2 transition-all
                 ${idx === currentIndex
                   ? "border-white opacity-100"
                   : "border-transparent opacity-50 hover:opacity-80"

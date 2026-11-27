@@ -3,7 +3,6 @@ package com.example.blogai.ai;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 
-import jakarta.annotation.PostConstruct;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -27,10 +26,7 @@ public class AIProviderService {
     @Value("${openrouter.api.key}")
     @NonFinal
     String apiKey;
-    @PostConstruct
-    public void init() {
-        log.info("OpenRouter API key loaded: {}", apiKey != null ? apiKey.substring(0, 10) + "..." : "NULL");
-    }
+    // No startup log of the key: it leaked a prefix and crashed on keys shorter than 10 chars.
     OkHttpClient client = new OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
@@ -57,7 +53,8 @@ public class AIProviderService {
 
             try (Response response = client.newCall(request).execute()) {
                 String responseBody = response.body().string();
-                log.info("OpenRouter response: {}", responseBody);
+                // never log the completion itself: it contains the user's draft
+                log.debug("OpenRouter response: HTTP {}, {} chars", response.code(), responseBody.length());
 
                 JsonNode root = objectMapper.readTree(responseBody);
 

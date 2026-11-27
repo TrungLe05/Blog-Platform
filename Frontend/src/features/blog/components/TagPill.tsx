@@ -4,15 +4,17 @@ interface Props {
   size?: "sm" | "md";
 }
 
+/** Topic tag. Renders a button when clickable so it is reachable by keyboard. */
 export default function TagPill({ tag, onClick, size = "sm" }: Props) {
-  const padding = size === "md" ? "px-3 py-1" : "px-2 py-0.5";
+  const sizing = size === "md" ? "px-3.5 py-2 text-sm" : "px-2.5 py-1 text-xs";
+  const base = `inline-flex items-center rounded-full bg-surface text-foreground ${sizing}`;
 
-  return (
-    <span
-      onClick={onClick}
-      className={`inline-block ${padding} text-xs font-black uppercase tracking-widest text-white bg-[#d32f2f] border-2 border-[#0d0d0d] ${onClick ? "cursor-pointer hover:opacity-80 transition-opacity" : ""}`}
-    >
-      {tag}
-    </span>
-  );
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={`${base} transition-colors hover:bg-surface-strong`}>
+        {tag}
+      </button>
+    );
+  }
+  return <span className={base}>{tag}</span>;
 }

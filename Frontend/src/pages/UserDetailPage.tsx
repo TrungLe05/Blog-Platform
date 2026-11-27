@@ -1,19 +1,14 @@
-import { useParams } from "react-router-dom";
-import { Heart, FileText, BarChart2 } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { Loader2, MessageCircle } from "lucide-react";
 import LoadingSpinner from "@/shared/components/common/LoadingSpinner";
+import Avatar from "@/shared/components/common/Avatar";
 import { useUserDetail } from "@/features/user/hooks/useUserDetail";
-import UserHero from "@/features/user/components/UserHero";
-import SummaryPill from "@/features/user/components/SummaryPill";
-import UserBlogGrid from "@/features/user/components/UserBlogGrid";
+import BlogListItem from "@/features/blog/components/BlogListItem";
 import Header from "@/app/layouts/Header";
-
-function formatNum(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
-}
+import { formatCount } from "@/features/blog/utils/blogFormat";
 
 export default function UserDetailPage() {
   const { userId } = useParams<{ userId: string }>();
-
   const {
     profileUser,
     blogs,
@@ -30,57 +25,66 @@ export default function UserDetailPage() {
   if (!profileUser) return null;
 
   return (
-    <div className="min-h-screen bg-[#ebf4f5] dark:bg-zinc-950 font-sans">
-      {/* Header */}
+    <div className="min-h-screen bg-background text-foreground">
       <Header />
-      {/* Hero */}
-      <UserHero
-        profileUser={profileUser}
-        blogs={blogs}
-        totalViews={totalViews}
-        totalLikes={totalLikes}
-        isOwnProfile={isOwnProfile}
-        isFollowing={isFollowing}
-        isFollowLoading={isFollowLoading}
-        onFollowToggle={handleFollowToggle}
-      />
 
-      {/* Summary Bar */}
-      <div className="w-full bg-[#f5f5f5] dark:bg-zinc-900 border-b-[3px] border-[#0d0d0d] dark:border-zinc-700">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap gap-6">
-          <SummaryPill
-            icon={<BarChart2 size={14} />}
-            label="Total Views"
-            value={formatNum(totalViews)}
-          />
-          <SummaryPill
-            icon={<Heart size={14} />}
-            label="Total Likes"
-            value={formatNum(totalLikes)}
-          />
-          <SummaryPill
-            icon={<FileText size={14} />}
-            label="Published"
-            value={`${blogs.length} Stories`}
-          />
-        </div>
-      </div>
-
-      {/* Blog Grid */}
-      <div className="max-w-7xl mx-auto px-6 py-10">
-        <div className="mb-8">
-          <div className="flex items-end gap-4 mb-1">
-            <h2
-              className="font-black text-[#0d0d0d] dark:text-white font-display"
-              style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)", lineHeight: 1.1 }}
-            >
-              Published Stories
-            </h2>
+      <div className="mx-auto flex max-w-[1336px] flex-wrap-reverse justify-center gap-x-18 px-6">
+        <main className="min-w-0 max-w-[728px] flex-[999_1_560px] pb-16 pt-12">
+          <h1 className="mb-7 hidden text-[40px] font-bold tracking-tight lg:block">{profileUser.fullName}</h1>
+          <div className="tabs">
+            <span className="tab" aria-current="page">
+              Stories <span className="text-muted-foreground">{blogs.length}</span>
+            </span>
           </div>
-          <div className="h-1 bg-[#d32f2f] w-20" />
-        </div>
+          {blogs.length === 0 ? (
+            <p className="py-12 text-muted-foreground">
+              {isOwnProfile ? "You haven't published a story yet." : "No published stories yet."}
+            </p>
+          ) : (
+            blogs.map((blog) => <BlogListItem key={blog.blogId} blog={blog} hideAuthor />)
+          )}
+        </main>
 
-        <UserBlogGrid blogs={blogs} isOwnProfile={isOwnProfile} />
+        <aside className="flex w-full min-w-0 flex-col gap-4 border-border pt-12 lg:max-w-[340px] lg:flex-[1_1_300px] lg:border-l lg:pl-10">
+          <Avatar src={profileUser.avatarUrl} name={profileUser.fullName} className="size-22" textClassName="text-2xl" />
+          <div className="flex flex-col gap-1">
+            <span className="text-2xl font-bold tracking-tight lg:text-base lg:font-semibold lg:tracking-normal">
+              {profileUser.fullName}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              {formatCount(totalViews)} views · {formatCount(totalLikes)} likes
+            </span>
+          </div>
+
+          {isOwnProfile ? (
+            <Link to="/dashboard?view=profile" className="btn btn-outline w-fit">
+              Edit profile
+            </Link>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleFollowToggle}
+                  disabled={isFollowLoading}
+                  aria-pressed={isFollowing}
+                  className={`btn ${isFollowing ? "btn-outline-strong" : "btn-brand"}`}
+                >
+                  {isFollowLoading && <Loader2 size={15} className="animate-spin" />}
+                  {isFollowing ? "Following" : "Follow"}
+                </button>
+                <Link
+                  to="/messages"
+                  aria-label={`Message ${profileUser.fullName}`}
+                  className="flex size-10 items-center justify-center rounded-full bg-brand text-brand-foreground transition-colors hover:bg-brand-hover"
+                >
+                  <MessageCircle size={18} />
+                </Link>
+              </div>
+              <span className="text-xs text-muted-foreground">Messaging unlocks when you follow each other.</span>
+            </>
+          )}
+        </aside>
       </div>
     </div>
   );

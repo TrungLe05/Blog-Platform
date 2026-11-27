@@ -1,5 +1,7 @@
 import { useState } from "react";
-import {  ChevronLeft, Settings2 } from "lucide-react";
+import { ChevronLeft, Info } from "lucide-react";
+import { Link } from "react-router-dom";
+import Avatar from "@/shared/components/common/Avatar";
 import MessageBubble from "./MessageBubble";
 import MessageInput from "./MessageInput";
 import TypingDots from "./TypingDots";
@@ -55,65 +57,38 @@ export default function ChatWindow({
 }: Props) {
   // Toggle riêng của ChatWindow — thuần UI, không cần đẩy lên component cha
   const [showSettings, setShowSettings] = useState(false);
-  const theme = localStorage.getItem(`conv-theme-${conv.id}`);
   return (
-    <div className="relative flex-1 flex flex-col overflow-hidden">
-      {/* Header — luôn hiển thị thông tin contact, không đổi theo showSettings */}
-      <div className="shrink-0 flex items-center px-5 py-3 bg-white dark:bg-zinc-900 border-b-[3px] border-[#0d0d0d] dark:border-zinc-700">
-        <div className="flex justify-between items-center w-full">
-          <div className="flex items-center gap-3">
-            <button 
-            className="sm:hidden text-[#0d0d0d] dark:text-white hover:opacity-70 transition-opacity cursor-pointer"
-            onClick={onBack}
-            >
-              <ChevronLeft size={20} strokeWidth={1.8} />
-            </button>
-            <div className="relative">
-              <img
-                src={
-                  conv.otherUser.avatarUrl ||
-                  `https://ui-avatars.com/api/?name=${encodeURIComponent(conv.otherUser.fullName)}&background=d32f2f&color=fff`
-                }
-                alt={conv.otherUser.fullName}
-                className="w-9 h-9 rounded-full object-cover border-2 border-[#0d0d0d] dark:border-zinc-600"
-              />
-              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-white dark:border-zinc-900" />
-            </div>
-            <div>
-              <p className="text-sm font-black text-[#0d0d0d] dark:text-white font-display">
-                {conv.otherUser.fullName}
-              </p>
-              <p className="text-xs text-[#888] dark:text-zinc-500">
-                {conv.otherUser.email}
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => setShowSettings(true)}
-            className="text-[#0d0d0d] dark:text-white hover:opacity-70 transition-opacity cursor-pointer"
-            title="Conversation settings"
-          >
-            <Settings2 size={22} strokeWidth={1.8} />
-          </button>
-        </div>
+    <div className="relative flex flex-1 flex-col overflow-hidden">
+      <div className="flex h-[68px] shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
+        <button type="button" className="icon-btn sm:hidden" onClick={onBack} aria-label="Back to conversations">
+          <ChevronLeft size={20} />
+        </button>
+        <Link to={`/user/${conv.otherUser.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+          <Avatar src={conv.otherUser.avatarUrl} name={conv.otherUser.fullName} className="size-[38px]" textClassName="text-xs" />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-[15px] font-semibold hover:underline">{conv.otherUser.fullName}</span>
+            <span className="truncate text-xs text-muted-foreground">{conv.otherUser.email}</span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setShowSettings(true)}
+          className="icon-btn"
+          aria-label="Conversation info"
+          aria-expanded={showSettings}
+        >
+          <Info size={19} />
+        </button>
       </div>
 
-      {/* Messages */}
       <div
         ref={scrollContainerRef}
         onScroll={onScroll}
-        className={`flex-1 overflow-y-auto px-5 py-4 dark:bg-zinc-950 ${theme ? `bg-[${theme}]` : "bg-[#ebf4f5]"}`}
+        className="flex flex-1 flex-col overflow-y-auto bg-surface/40 px-4 py-5 sm:px-7"
       >
-        {isLoadingMore && (
-          <div className="flex justify-center py-2">
-            <span className="text-xs text-gray-400">Đang tải...</span>
-          </div>
-        )}
-        {!hasMore && (
-          <div className="flex justify-center py-2">
-            <span className="text-xs text-gray-400">Đã tải hết tin nhắn</span>
-          </div>
+        {isLoadingMore && <p className="py-2 text-center text-xs text-muted-foreground">Loading earlier messages…</p>}
+        {!hasMore && messages.length > 0 && (
+          <p className="py-2 text-center text-xs text-muted-foreground">This is the start of your conversation</p>
         )}
 
         {messages.map((msg, idx) => (
@@ -127,10 +102,9 @@ export default function ChatWindow({
         ))}
 
         {isOtherTyping && (
-          <div className="flex justify-start mb-2">
-            <div className="bg-white dark:bg-zinc-800 border-2 border-[#0d0d0d] dark:border-zinc-600 shadow-[3px_3px_0_#0d0d0d]">
-              <TypingDots />
-            </div>
+          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+            <TypingDots />
+            {conv.otherUser.fullName.split(" ")[0]} is typing
           </div>
         )}
         <div ref={messagesEndRef} />
@@ -147,39 +121,29 @@ export default function ChatWindow({
         onClearFile={onClearFile}
       />
 
-      {/* Backdrop mờ — chỉ để bấm ra ngoài là đóng panel, không cản việc đọc chat bên dưới */}
       <div
         onClick={() => setShowSettings(false)}
-        className={`absolute inset-0 bg-black/20 z-20 transition-opacity duration-300 ${
-          showSettings
-            ? "opacity-100 pointer-events-auto"
-            : "opacity-0 pointer-events-none"
+        aria-hidden="true"
+        className={`absolute inset-0 z-20 bg-black/20 transition-opacity duration-300 ${
+          showSettings ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
 
-      {/* Sliding settings panel — trượt từ phải, đè lên trên chat, không thay thế nó */}
-      <div
-        className={`absolute top-0 right-0 h-full w-full sm:w-96 bg-white dark:bg-zinc-900 border-l-[3px] border-[#0d0d0d] dark:border-zinc-700 shadow-[-6px_0_20px_rgba(0,0,0,0.15)] z-30 flex flex-col transition-transform duration-300 ease-in-out ${
+      <aside
+        aria-label="Conversation info"
+        aria-hidden={!showSettings}
+        className={`absolute right-0 top-0 z-30 flex h-full w-full flex-col border-l border-border bg-background shadow-[-8px_0_30px_rgb(0_0_0/0.10)] transition-transform duration-300 ease-in-out sm:w-96 ${
           showSettings ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <div className="shrink-0 flex items-center gap-3 px-5 py-3 border-b-[3px] border-[#0d0d0d] dark:border-zinc-700">
-          <button
-            onClick={() => setShowSettings(false)}
-            className=" px-2 py-2 rounded-2xl flex items-center justify-center dark:border-zinc-600 text-[#0d0d0d] dark:text-white hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
-          >
-            <ChevronLeft size={18} strokeWidth={1.8}/>
+        <div className="flex h-[68px] shrink-0 items-center gap-2 border-b border-border px-3">
+          <button type="button" onClick={() => setShowSettings(false)} className="icon-btn" aria-label="Close conversation info">
+            <ChevronLeft size={19} />
           </button>
-          <p className="text-sm font-black text-[#0d0d0d] dark:text-white font-display uppercase tracking-widest">
-            Conversation Info
-          </p>
+          <p className="text-[15px] font-semibold">Conversation info</p>
         </div>
-        <MessageSettings
-          conv={conv}
-          messages={messages}
-          onImageClick={onImageClick}
-        />
-      </div>
+        <MessageSettings conv={conv} messages={messages} onImageClick={onImageClick} />
+      </aside>
     </div>
   );
 }

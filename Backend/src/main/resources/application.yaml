@@ -39,16 +39,23 @@ jwt:
   secret: ${JWT_SECRET}
   expiration: 3600
   refresh-expiration: 604800
-  temp-expiration: 30000
+  # seconds; the 2FA temp token only bridges password -> OTP (was 30000 = 8.3h, audit H-7)
+  temp-expiration: 300
 
 openrouter:
   api:
     key: ${OPENROUTER_API_KEY}
 
-cloudinary:
-  cloud-name: ${CLOUDINARY_CLOUD_NAME}
-  cloud-api-key: ${CLOUDINARY_API_KEY}
-  cloud-api-secret: ${CLOUDINARY_API_SECRET}
+# Uploaded media (avatars, blog covers and images, chat files). Credentials come from the default AWS
+# chain: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY env vars, a profile, or an instance role.
+storage:
+  s3:
+    bucket: ${AWS_S3_BUCKET}
+    region: ${AWS_REGION:ap-southeast-1}
+    # base URL of the stored files, e.g. a CloudFront domain; empty = https://{bucket}.s3.{region}.amazonaws.com
+    public-url: ${AWS_S3_PUBLIC_URL:}
+    # S3-compatible endpoint for local testing (MinIO, LocalStack); empty = AWS
+    endpoint: ${AWS_S3_ENDPOINT:}
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}

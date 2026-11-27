@@ -5,7 +5,7 @@ import com.example.blogai.chat.dto.SendMessageRequest;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.common.response.ApiResponse;
-import com.example.blogai.storage.CloudinaryStorageService;
+import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.storage.FileUploadResponse;
 import com.example.blogai.user.entity.User;
 
@@ -14,6 +14,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,7 +25,9 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.net.URI;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -35,7 +38,7 @@ import java.util.UUID;
 public class MessageController {
 
     MessageService messageService;
-     CloudinaryStorageService cloudinaryStorageService;
+     S3StorageService storageService;
 
     @GetMapping("{conversationId}")
     public ApiResponse<List<MessageResponse>> getMessages(
@@ -84,9 +87,14 @@ public class MessageController {
         if (file.getSize() > 10 * 1024 * 1024) {
             throw new AppException(ErrorCode.FILE_TOO_LARGE);
         }
+        // Only participants may upload into a conversation, and only the file types the UI offers (audit M-6)
+        messageService.requireParticipant(UUID.fromString(conversationId), user.getId());
+        if (!isAllowedChatFile(file)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
 
         return ApiResponse.<FileUploadResponse>builder()
-                .result(cloudinaryStorageService.uploadChatFile(file, conversationId))
+                .result(storageService.uploadChatFile(file, conversationId))
                 .build();
     }
 
@@ -96,34 +104,36 @@ public class MessageController {
             @RequestParam String fileName,
             @AuthenticationPrincipal User user
     ) {
-        // Chỉ cho phép download từ Cloudinary của mình
-        if (!url.startsWith("https://res.cloudinary.com/dr9fmlahy/")) {
+        // Only proxy files from our own bucket (configured, not hard-coded)
+        if (!storageService.isOwnUrl(url)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
 
-        RestTemplate restTemplate = new RestTemplate();
-        byte[] bytes = restTemplate.getForObject(url, byte[].class);
-        if (bytes == null) throw new AppException(ErrorCode.FILE_UPLOAD_FAILED);
+        String encodedFileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
 
-        String encodedFileName;
-        try {
-            encodedFileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
-                    .replace("+", "%20");
-        } catch (Exception e) {
-            encodedFileName = "file";
-        }
-
-        byte[] finalBytes = bytes;
-        StreamingResponseBody body = outputStream -> {
-            outputStream.write(finalBytes);
-            outputStream.flush();
-        };
+        // Stream straight through instead of buffering the whole file in memory
+        StreamingResponseBody body = outputStream -> DOWNLOAD_CLIENT.execute(
+                URI.create(url), HttpMethod.GET, null,
+                upstream -> upstream.getBody().transferTo(outputStream));
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename*=UTF-8''" + encodedFileName)
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_OCTET_STREAM_VALUE)
-                .header(HttpHeaders.CONTENT_LENGTH, String.valueOf(bytes.length))
                 .body(body);
+    }
+
+    private static final RestTemplate DOWNLOAD_CLIENT = new RestTemplate();
+
+    private static final Set<String> ALLOWED_EXTENSIONS =
+            Set.of("jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "txt", "xlsx", "pptx");
+
+    private static boolean isAllowedChatFile(MultipartFile file) {
+        String name = file.getOriginalFilename();
+        String contentType = file.getContentType();
+        if (name == null || contentType == null || !name.contains(".")) return false;
+        String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase();
+        // svg can carry script, so images are limited to raster formats
+        return ALLOWED_EXTENSIONS.contains(ext) && !contentType.contains("svg");
     }
 }

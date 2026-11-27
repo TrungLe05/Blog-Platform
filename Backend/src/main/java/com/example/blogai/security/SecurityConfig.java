@@ -7,6 +7,8 @@ import com.example.blogai.security.oauth2.OAuth2AuthenticationFailureHandler;
 import com.example.blogai.security.oauth2.OAuth2AuthenticationSuccessHandler;
 import com.example.blogai.user.UserRepository;
 
+import com.example.blogai.common.exception.ErrorCode;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -15,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -31,16 +34,23 @@ import javax.crypto.spec.SecretKeySpec;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @RequiredArgsConstructor
 @EnableWebSecurity
+// enables @PreAuthorize on admin-only endpoints (audit M-11)
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Value("${jwt.secret}")
     @NonFinal
     private String secretKey;
 
+    // Only endpoints that must work without an access token. /auth/me and
+    // /auth/me/change-password used to be public through "/auth/**" (audit H-4).
     private String[] PUBLIC_ENDPOINTS = {
-            "/auth/**", "/users/register", "/v3/api-docs", "/swagger-ui/**",
-            "/swagger-ui.html", "/v3/api-docs/**", "/blogs/4-viewest", "/ws/**", "/admin/**",
-            "/auth/oauth2/exchange"
+            "/auth/login", "/auth/login/verify-otp", "/auth/register", "/auth/introspect",
+            "/auth/refresh-token", "/auth/logout", "/auth/oauth2/exchange",
+            "/users/register", "/v3/api-docs", "/swagger-ui/**",
+            "/swagger-ui.html", "/v3/api-docs/**", "/blogs/4-viewest", "/ws/**",
+            // liveness for the container healthcheck and the CD smoke test (status only, no details)
+            "/actuator/health"
     };
 
     CustomOAuth2UserService customOAuth2UserService;
@@ -69,6 +79,14 @@ public class SecurityConfig {
                                 .failureHandler(failureHandler)
                 )
                 .csrf(AbstractHttpConfigurer::disable)
+                // REST API: answer JSON 401/403 instead of redirecting to the OAuth2 login page.
+                // A 302 here meant the frontend never saw a 401, so it never refreshed the token.
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((req, res, e) ->
+                                writeError(res, HttpServletResponse.SC_UNAUTHORIZED, ErrorCode.UNAUTHORIZED))
+                        .accessDeniedHandler((req, res, e) ->
+                                writeError(res, HttpServletResponse.SC_FORBIDDEN, ErrorCode.FORBIDDEN))
+                )
                 .addFilterBefore(
                         new JwtAuthFilter(jwtService, userRepository),
                         UsernamePasswordAuthenticationFilter.class
@@ -78,6 +96,12 @@ public class SecurityConfig {
                 );
 
         return http.build();
+    }
+
+    private static void writeError(HttpServletResponse res, int status, ErrorCode code) throws java.io.IOException {
+        res.setStatus(status);
+        res.setContentType("application/json;charset=UTF-8");
+        res.getWriter().write("{\"code\":" + code.getCode() + ",\"message\":\"" + code.getMessage() + "\"}");
     }
 
     @Bean

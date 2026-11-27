@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { authApi } from "@/features/auth/api/authApi";
 import { extractApiError } from "@/shared/api/apiError";
 import FieldLabel from "@/features/dashboard/components/settings/controls/FieldLabel";
-import BrutalInput from "@/features/dashboard/components/settings/controls/BrutalInput";
+import TextInput from "@/features/dashboard/components/settings/controls/TextInput";
 import SaveButton from "@/features/dashboard/components/settings/controls/SaveButton";
 
 export default function PasswordSection() {
@@ -55,131 +55,70 @@ export default function PasswordSection() {
         : newPwd.length < 10
           ? 2
           : 3;
-  const strengthColors = ["", "#af101a", "#f59e0b", "#16a34a"];
+  const strengthBar = ["", "bg-danger", "bg-[#d08a00]", "bg-brand"];
   const strengthLabels = ["", "Weak", "Fair", "Strong"];
 
+  const eye = (shown: boolean, toggle: () => void, what: string) => (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={shown ? `Hide ${what}` : `Show ${what}`}
+      className="flex size-8 items-center justify-center rounded-full hover:bg-surface hover:text-foreground"
+    >
+      {shown ? <EyeOff size={15} /> : <Eye size={15} />}
+    </button>
+  );
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div>
-        <FieldLabel>Current Password</FieldLabel>
-        <BrutalInput
+    <div className="flex max-w-[520px] flex-col gap-4">
+      <label className="block">
+        <FieldLabel>Current password</FieldLabel>
+        <TextInput
           type={showCurrent ? "text" : "password"}
-          placeholder="Enter current password"
+          autoComplete="current-password"
           value={current}
           onChange={setCurrent}
-          suffix={
-            <span onClick={() => setShowCurrent((v) => !v)}>
-              {showCurrent ? <EyeOff size={14} /> : <Eye size={14} />}
-            </span>
-          }
+          suffix={eye(showCurrent, () => setShowCurrent((v) => !v), "current password")}
         />
-      </div>
+      </label>
       <div>
-        <FieldLabel>New Password</FieldLabel>
-        <BrutalInput
-          type={showNew ? "text" : "password"}
-          placeholder="Min 8 characters"
-          value={newPwd}
-          onChange={setNewPwd}
-          suffix={
-            <span onClick={() => setShowNew((v) => !v)}>
-              {showNew ? <EyeOff size={14} /> : <Eye size={14} />}
-            </span>
-          }
-        />
+        <label className="block">
+          <FieldLabel>New password</FieldLabel>
+          <TextInput
+            type={showNew ? "text" : "password"}
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+            value={newPwd}
+            onChange={setNewPwd}
+            suffix={eye(showNew, () => setShowNew((v) => !v), "new password")}
+          />
+        </label>
         {newPwd.length > 0 && (
-          <div style={{ marginTop: 8 }}>
-            <div style={{ display: "flex", gap: 4, marginBottom: 4 }}>
+          <div className="mt-2 flex items-center gap-3">
+            <div className="flex flex-1 gap-1" aria-hidden="true">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  style={{
-                    flex: 1,
-                    height: 5,
-                    background:
-                      i <= strength ? strengthColors[strength] : "#e7f0f1",
-                    border: "1px solid #0d0d0d",
-                    transition: "background 0.2s",
-                  }}
-                />
+                <div key={i} className={`h-1 flex-1 rounded-full ${i <= strength ? strengthBar[strength] : "bg-surface-strong"}`} />
               ))}
             </div>
-            <p
-              className="font-display"
-              style={{
-                fontSize: "0.68rem",
-                fontWeight: 700,
-                color: strengthColors[strength],
-                margin: 0,
-              }}
-            >
-              {strengthLabels[strength]}
-            </p>
+            <span className="text-xs text-muted-foreground">{strengthLabels[strength]}</span>
           </div>
         )}
       </div>
       <div>
-        <FieldLabel>Confirm New Password</FieldLabel>
-        <BrutalInput
-          type={showConfirm ? "text" : "password"}
-          placeholder="Repeat new password"
-          value={confirm}
-          onChange={setConfirm}
-          suffix={
-            <span onClick={() => setShowConfirm((v) => !v)}>
-              {showConfirm ? <EyeOff size={14} /> : <Eye size={14} />}
-            </span>
-          }
-        />
-        {confirm.length > 0 && newPwd !== confirm && (
-          <p
-            className="font-sans"
-            style={{ fontSize: "0.72rem", color: "#af101a", marginTop: 4 }}
-          >
-            Passwords do not match.
-          </p>
-        )}
+        <label className="block">
+          <FieldLabel>Confirm new password</FieldLabel>
+          <TextInput
+            type={showConfirm ? "text" : "password"}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={setConfirm}
+            suffix={eye(showConfirm, () => setShowConfirm((v) => !v), "password confirmation")}
+          />
+        </label>
+        {confirm.length > 0 && newPwd !== confirm && <p className="field-error mt-1.5">Passwords do not match.</p>}
       </div>
-      <SaveButton onClick={handleSave} loading={loading} />
-      <div
-        style={{
-          background: "#e7f0f1",
-          border: "2px solid #0d0d0d",
-          padding: "14px 16px",
-        }}
-      >
-        <p
-          className="font-display"
-          style={{
-            fontWeight: 700,
-            fontSize: "0.65rem",
-            letterSpacing: "0.1em",
-            textTransform: "uppercase" as const,
-            color: "#0d0d0d",
-            margin: "0 0 8px",
-          }}
-        >
-          💡 Security Tips
-        </p>
-        {[
-          "Use 8+ characters with symbols",
-          "Never reuse passwords",
-          "Enable Two-Factor Auth below",
-        ].map((tip) => (
-          <p
-            key={tip}
-            className="font-sans"
-            style={{
-              fontSize: "0.78rem",
-              color: "#5b403d",
-              margin: "0 0 4px",
-              paddingLeft: 10,
-              borderLeft: "3px solid #af101a",
-            }}
-          >
-            {tip}
-          </p>
-        ))}
+      <div>
+        <SaveButton onClick={handleSave} loading={loading} label="Update password" />
       </div>
     </div>
   );
