@@ -8,12 +8,17 @@ import { AIEditableField } from "@/features/editor/components/AIEditableField";
 import { AIPrePublishReviewPanel } from "@/features/editor/components/AIPrePublishReviewPanel";
 import { usePrePublishReview } from "@/features/editor/hooks/usePrePublishReview";
 import { extractApiError } from "@/shared/api/apiError";
-import { validateCreateBlog, validateUpdateBlog } from "@/features/blog/utils/blogValidation";
+import {
+  validateCreateBlog,
+  validateUpdateBlog,
+} from "@/features/blog/utils/blogValidation";
 import {
   FULL_AI_ACTIONS,
   TITLE_AI_ACTIONS,
 } from "@/features/editor/constants/aiActions";
-import { BlogResponse, TagResponse } from "@/features/blog/types/blog.types";
+import { BlogResponse } from "@/features/blog/types/blog.types";
+import { isValidTag, normalizeTag } from "@/features/blog/utils/tagName";
+import { TagInput } from "@/features/editor/components/TagInput";
 import useAuthStore from "@/features/auth/stores/authStore";
 import { useAutosave } from "@/features/dashboard/hooks/useAutosave";
 import {
@@ -28,14 +33,28 @@ import RichContent from "@/shared/components/common/RichContent";
 
 const emptyState = { title: "", summary: "", content: "", coverImageUrl: "" };
 
-type TextFields = { title: string; summary: string; content: string; tags: string[] };
+type TextFields = {
+  title: string;
+  summary: string;
+  content: string;
+  tags: string[];
+};
 
 /** What the server autosave compares: the text fields plus whether a new cover is waiting to upload. */
 const snapshotOf = (f: TextFields, cover: File | null) =>
-  JSON.stringify([f.title, f.summary, f.content, f.tags, cover ? `${cover.name}:${cover.size}:${cover.lastModified}` : ""]);
+  JSON.stringify([
+    f.title,
+    f.summary,
+    f.content,
+    f.tags,
+    cover ? `${cover.name}:${cover.size}:${cover.lastModified}` : "",
+  ]);
 
 function formatSavedTime(d: Date) {
-  return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export function WriteView() {
@@ -51,7 +70,9 @@ export function WriteView() {
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [editingBlogId, setEditingBlogId] = useState<string | null>(null);
-  const [editingStatus, setEditingStatus] = useState<BlogResponse["blogStatus"] | null>(null);
+  const [editingStatus, setEditingStatus] = useState<
+    BlogResponse["blogStatus"] | null
+  >(null);
   const [isDraftSaving, setIsDraftSaving] = useState(false);
   const [isPublishSaving, setIsPublishSaving] = useState(false);
   const [isLoadingBlog, setIsLoadingBlog] = useState(false);
@@ -61,12 +82,14 @@ export function WriteView() {
   // Last text known to be on the server; matching text needs no local copy.
   const serverFields = useRef<TextFields | null>(null);
 
-  const [tagsData, setTagsData] = useState<TagResponse[] | null>([]);
-  const [selectedGroup, setSelectedGroup] = useState("");
-  const [selectedTagInGroup, setSelectedTagInGroup] = useState("");
-  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
+  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(
+    null,
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const wordCount = content.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
+  const wordCount = content
+    .replace(/<[^>]+>/g, " ")
+    .split(/\s+/)
+    .filter(Boolean).length;
 
   const prePublishReview = usePrePublishReview();
 
@@ -77,15 +100,9 @@ export function WriteView() {
     setTitle(f.title);
     setSummary(f.summary);
     setContent(f.content);
-    setTags(f.tags);
+    // drafts kept before tags were normalized may still say "React"
+    setTags([...new Set(f.tags.map(normalizeTag).filter(isValidTag))]);
   };
-
-  useEffect(() => {
-    blogApi
-      .getAllTag()
-      .then(({ data }) => setTagsData(data.result))
-      .catch(console.error);
-  }, []);
 
   // ── Load: a new story silently restores its local copy; ?editId=… loads the post, then any newer local copy ──
   useEffect(() => {
@@ -147,7 +164,10 @@ export function WriteView() {
   useEffect(() => {
     if (!hydrated) return;
     const t = setTimeout(() => {
-      if (isEmptyDraft(fields) || (serverFields.current && sameDraft(fields, serverFields.current))) {
+      if (
+        isEmptyDraft(fields) ||
+        (serverFields.current && sameDraft(fields, serverFields.current))
+      ) {
         clearLocalDraft(storyKey);
         return;
       }
@@ -177,7 +197,13 @@ export function WriteView() {
       if (!editingBlogId) return;
       const sentCover = coverImageFile;
       const sent = fields;
-      await blogApi.updateDraft(editingBlogId, { title, summary, content, tags, coverImage: sentCover });
+      await blogApi.updateDraft(editingBlogId, {
+        title,
+        summary,
+        content,
+        tags,
+        coverImage: sentCover,
+      });
       serverFields.current = sent;
       // The cover is uploaded once; later saves keep the stored one.
       if (sentCover) setCoverImageFile((f) => (f === sentCover ? null : f));
@@ -224,20 +250,14 @@ export function WriteView() {
     setCoverImageUrl("");
   };
 
-  const removeTag = (t: string) => setTags(tags.filter((tag) => tag !== t));
-
-  const groupedTags = tagsData?.reduce(
-    (acc, item) => {
-      if (!acc[item.groupName]) acc[item.groupName] = [];
-      acc[item.groupName].push(item.tag);
-      return acc;
-    },
-    {} as Record<string, string[]>,
-  );
-
   const runValidation = (forPublish: boolean) =>
     editingBlogId
-      ? validateUpdateBlog({ title, summary, content, coverImage: coverImageFile })
+      ? validateUpdateBlog({
+          title,
+          summary,
+          content,
+          coverImage: coverImageFile,
+        })
       : validateCreateBlog({
           title,
           summary,
@@ -256,7 +276,13 @@ export function WriteView() {
     setIsDraftSaving(true);
     try {
       if (editingBlogId) {
-        await blogApi.updateDraft(editingBlogId, { title, summary, content, tags, coverImage: coverImageFile });
+        await blogApi.updateDraft(editingBlogId, {
+          title,
+          summary,
+          content,
+          tags,
+          coverImage: coverImageFile,
+        });
         autosave.markSaved(snapshotOf(fields, null));
         serverFields.current = fields;
         clearLocalDraft(storyKey);
@@ -264,7 +290,13 @@ export function WriteView() {
         setCoverImageFile(null);
         toast.success("Draft saved");
       } else {
-        const { data } = await blogApi.saveDraft({ title, summary, content, tags, coverImage: coverImageFile });
+        const { data } = await blogApi.saveDraft({
+          title,
+          summary,
+          content,
+          tags,
+          coverImage: coverImageFile,
+        });
         const id = data.result.blogId;
         // Keep writing: the story now has an id, so later changes autosave to it.
         clearLocalDraft(localDraftKey(userId, null));
@@ -290,10 +322,22 @@ export function WriteView() {
     setIsPublishSaving(true);
     try {
       if (editingBlogId) {
-        await blogApi.updateDraft(editingBlogId, { title, summary, content, tags, coverImage: coverImageFile });
+        await blogApi.updateDraft(editingBlogId, {
+          title,
+          summary,
+          content,
+          tags,
+          coverImage: coverImageFile,
+        });
         await blogApi.publishBlog(editingBlogId);
       } else {
-        await blogApi.saveAndPublishBlog({ title, summary, content, tags, coverImage: coverImageFile });
+        await blogApi.saveAndPublishBlog({
+          title,
+          summary,
+          content,
+          tags,
+          coverImage: coverImageFile,
+        });
       }
       toast.success("Story published");
       resetForm();
@@ -311,7 +355,8 @@ export function WriteView() {
       return;
     }
     toast("Ready to publish?", {
-      description: "You can let AI check readability, SEO and engagement first, or publish right away.",
+      description:
+        "You can let AI check readability, SEO and engagement first, or publish right away.",
       action: {
         label: "AI Review",
         onClick: () => prePublishReview.runReview({ title, summary, content }),
@@ -328,10 +373,12 @@ export function WriteView() {
         ? "Couldn't save to the server. Your text is kept on this device."
         : autosave.state === "saved" && autosave.savedAt
           ? `Saved · ${formatSavedTime(autosave.savedAt)}`
-          : editingBlogId && editingStatus === "DRAFT" && autosave.state === "pending"
+          : editingBlogId &&
+              editingStatus === "DRAFT" &&
+              autosave.state === "pending"
             ? "Unsaved changes"
             : localSavedAt
-              ? `Saved At · ${formatSavedTime(localSavedAt)}`
+              ? `Saved · ${formatSavedTime(localSavedAt)}`
               : editingBlogId
                 ? editingStatus === "DRAFT"
                   ? "Draft"
@@ -367,14 +414,28 @@ export function WriteView() {
         </span>
         <div className="ml-auto flex items-center gap-2 py-2.5">
           {editingBlogId && (
-            <button type="button" onClick={handleNewPost} className="btn btn-ghost btn-sm">
+            <button
+              type="button"
+              onClick={handleNewPost}
+              className="btn btn-ghost btn-sm"
+            >
               <FilePlus2 size={15} /> New
             </button>
           )}
-          <button type="button" className="btn btn-outline btn-sm" onClick={handleSaveDraft} disabled={isDraftSaving}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={handleSaveDraft}
+            disabled={isDraftSaving}
+          >
             {isDraftSaving ? "Saving…" : "Save draft"}
           </button>
-          <button type="button" className="btn btn-brand btn-sm" onClick={handlePublishBlog} disabled={isPublishSaving}>
+          <button
+            type="button"
+            className="btn btn-brand btn-sm"
+            onClick={handlePublishBlog}
+            disabled={isPublishSaving}
+          >
             {isPublishSaving ? "Publishing…" : "Publish"}
           </button>
         </div>
@@ -397,7 +458,11 @@ export function WriteView() {
               </button>
             ) : (
               <div className="relative overflow-hidden rounded-lg">
-                <img src={coverImagePreview} alt="Cover preview" className="h-52 w-full object-cover sm:h-80" />
+                <img
+                  src={coverImagePreview}
+                  alt="Cover preview"
+                  className="h-52 w-full object-cover sm:h-80"
+                />
                 <div className="absolute right-3 top-3 flex gap-2">
                   <button
                     type="button"
@@ -417,7 +482,13 @@ export function WriteView() {
                 </div>
               </div>
             )}
-            <input type="file" ref={fileInputRef} accept="image/*" onChange={handleCoverUpload} className="hidden" />
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/*"
+              onChange={handleCoverUpload}
+              className="hidden"
+            />
 
             <div className="flex flex-col gap-1">
               <AIEditableField
@@ -447,74 +518,20 @@ export function WriteView() {
                 rows={2}
                 maxLength={300}
               />
-              <p className={`text-right text-xs ${summary.length > 200 ? "text-danger" : "text-subtle-foreground"}`}>
+              <p
+                className={`text-right text-xs ${summary.length > 200 ? "text-danger" : "text-subtle-foreground"}`}
+              >
                 {summary.length}/200
               </p>
             </div>
 
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {tags.map((tag) => (
-                  <span key={tag} className="chip py-1.5 pr-1.5">
-                    {tag}
-                    <button
-                      type="button"
-                      onClick={() => removeTag(tag)}
-                      aria-label={"Remove tag " + tag}
-                      className="flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-strong hover:text-foreground"
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-                {tags.length >= 5 && <span className="text-xs text-muted-foreground">Up to 5 tags</span>}
-              </div>
-              {tags.length < 5 && (
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <select
-                    aria-label="Tag group"
-                    className="input h-10 sm:w-56"
-                    value={selectedGroup}
-                    onChange={(e) => {
-                      setSelectedGroup(e.target.value);
-                      setSelectedTagInGroup("");
-                    }}
-                  >
-                    <option value="">Add a tag: choose a group</option>
-                    {groupedTags &&
-                      Object.keys(groupedTags).map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                  </select>
-                  <select
-                    aria-label="Tag"
-                    className="input h-10 sm:w-56"
-                    disabled={!selectedGroup}
-                    value={selectedTagInGroup}
-                    onChange={(e) => {
-                      const tag = e.target.value;
-                      if (!tag) return;
-                      if (!tags.includes(tag) && tags.length < 5) setTags([...tags, tag]);
-                      setSelectedTagInGroup("");
-                    }}
-                  >
-                    <option value="">Choose a tag</option>
-                    {(groupedTags?.[selectedGroup] ?? []).map((tag: string) => (
-                      <option key={tag} value={tag} disabled={tags.includes(tag)}>
-                        {tag}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
+            <TagInput value={tags} onChange={setTags} />
 
             <RichEditor content={content} onChange={setContent} />
 
             <p className="text-xs text-muted-foreground">
-              {wordCount} words · about {Math.max(1, Math.ceil(wordCount / 220))} min read
+              {wordCount} words · about{" "}
+              {Math.max(1, Math.ceil(wordCount / 220))} min read
             </p>
           </div>
         )}
@@ -524,12 +541,24 @@ export function WriteView() {
             <h1 className="font-serif text-[clamp(30px,5vw,42px)] font-bold leading-[1.18] tracking-tight">
               {title || "Untitled story"}
             </h1>
-            {summary && <p className="text-xl leading-snug text-muted-foreground">{summary}</p>}
-            {coverImagePreview && <img src={coverImagePreview} alt="" className="w-full rounded object-cover" />}
+            {summary && (
+              <p className="text-xl leading-snug text-muted-foreground">
+                {summary}
+              </p>
+            )}
+            {coverImagePreview && (
+              <img
+                src={coverImagePreview}
+                alt=""
+                className="w-full rounded object-cover"
+              />
+            )}
             {content ? (
               <RichContent html={content} />
             ) : (
-              <p className="text-muted-foreground">Start writing to see the preview.</p>
+              <p className="text-muted-foreground">
+                Start writing to see the preview.
+              </p>
             )}
           </article>
         )}
