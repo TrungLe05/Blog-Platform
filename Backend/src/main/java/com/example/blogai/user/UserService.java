@@ -4,7 +4,7 @@ import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.common.response.PagedResponse;
 import com.example.blogai.follow.FollowRepository;
-import com.example.blogai.storage.CloudinaryStorageService;
+import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.storage.UploadType;
 import com.example.blogai.user.dto.ChangePasswordRequest;
 import com.example.blogai.user.dto.UpdateProfileRequest;
@@ -36,7 +36,7 @@ public class UserService {
 
     PasswordEncoder passwordEncoder;
 
-    CloudinaryStorageService cloudinaryStorageService;
+    S3StorageService storageService;
 
     FollowRepository followRepository;
     public UserResponse getUser(UUID userId, UUID currentUserId) {
@@ -61,15 +61,13 @@ public class UserService {
         try {
             if (request.getAvatarUrl() != null && !request.getAvatarUrl().isEmpty()) {
                 // Upload trước, chỉ xoá avatar cũ khi đã có ảnh mới — nếu upload lỗi user vẫn giữ ảnh cũ.
-                // Avatar từ Google/GitHub không nằm trên Cloudinary nên không xoá.
+                // Avatar từ Google/GitHub không nằm trong bucket nên không xoá.
                 String oldAvatar = user.getAvatarUrl();
-                String avatarUrl = cloudinaryStorageService.upload(
+                String avatarUrl = storageService.upload(
                         request.getAvatarUrl(), user.getId().toString(), UploadType.AVATAR);
                 user.setAvatarUrl(avatarUrl);
                 user.setAvatarCustomized(true);
-                if (oldAvatar != null && oldAvatar.startsWith("https://res.cloudinary.com/")) {
-                    cloudinaryStorageService.delete(oldAvatar);
-                }
+                storageService.delete(oldAvatar); // only files in our bucket are deleted
             }
         } catch (IOException e) {
             throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);

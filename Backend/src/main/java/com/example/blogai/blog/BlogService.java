@@ -10,7 +10,7 @@ import com.example.blogai.blog.entity.BlogTagId;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.follow.FollowRepository;
-import com.example.blogai.storage.CloudinaryStorageService;
+import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.tag.TagMapper;
 import com.example.blogai.tag.TagNames;
 import com.example.blogai.tag.TagRepository;
@@ -41,7 +41,7 @@ public class BlogService {
     BlogRepository blogRepository;
     BlogMapper blogMapper;
     UserRepository userRepository;
-    CloudinaryStorageService cloudinaryStorageService;
+    S3StorageService storageService;
     UserMapper userMapper;
     TagRepository tagRepository;
     BlogTagRepository blogTagRepository;
@@ -126,7 +126,7 @@ public class BlogService {
     private String uploadCoverImage(MultipartFile file, String blogId) {
         try {
             if (file != null && !file.isEmpty()) {
-                return cloudinaryStorageService.uploadCoverImage(file, blogId); // gọi method mới trong S3Service
+                return storageService.uploadCoverImage(file, blogId);
             }
         } catch (IOException e) {
             throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
@@ -288,7 +288,7 @@ public class BlogService {
         // Update cover image
         String imageUrl = uploadCoverImage(request.getCoverImageUrl(), blogId.toString());
         if (imageUrl != null) {
-            if (blog.getCoverImageUrl() != null) cloudinaryStorageService.delete(blog.getCoverImageUrl());
+            if (blog.getCoverImageUrl() != null) storageService.delete(blog.getCoverImageUrl());
             blog.setCoverImageUrl(imageUrl);
         }
 
@@ -306,8 +306,8 @@ public class BlogService {
         // Xóa DB
         blogRepository.delete(blog);
 
-        // Xóa toàn bộ ảnh của blog trên Cloudinary
-        cloudinaryStorageService.deleteBlogFolder(blogId.toString());
+        // Xóa toàn bộ ảnh của blog trên S3 (blogs/{blogId}/)
+        storageService.deleteBlogFolder(blogId.toString());
     }
     public BlogResponse publishBlog(UUID blogId, String currentUserId) {
         Blog blog = findOwnedBlog(blogId, currentUserId);

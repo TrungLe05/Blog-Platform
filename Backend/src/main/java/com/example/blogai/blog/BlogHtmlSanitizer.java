@@ -40,7 +40,7 @@ public class BlogHtmlSanitizer {
             .addAttributes("code", "class")
             .addAttributes("pre", "class")
             .addAttributes(":all", "style")
-            // base64 images normally get uploaded to Cloudinary first; keep them if the upload failed
+            // base64 images normally get uploaded to S3 first; keep them if the upload failed
             .addProtocols("img", "src", "data")
             .addEnforcedAttribute("a", "rel", "noopener noreferrer nofollow");
 
