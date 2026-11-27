@@ -1,0 +1,32 @@
+# SITE_ADDRESS is a domain (gets a Let's Encrypt certificate automatically),
+# e.g. codequill.example.com or 13-250-10-20.sslip.io; ":80" serves plain HTTP for a local test.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Spring Boot: REST, OAuth2 login/callbacks, SockJS + WebSocket (/api/v1/ws)
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# React SPA: unknown paths fall back to index.html (client-side routing)
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

@@ -53,15 +53,18 @@ npm run lint       # eslint flat config
 There is no frontend test runner. `npm run lint` must report 0 errors (CI gate); warnings are tolerated. `Frontend/.env` must define `VITE_API_BASE_URL` including the context path, e.g. `http://localhost:8082/api/v1`. Axios, SockJS (`/ws`) and the OAuth2 redirects (`/oauth2/authorization/{google|github}`) are all built from it.
 
 ### CI
-`.github/workflows/ci.yml` runs on PRs into `develop` and does real work only when the source branch is `feature/*`. It has two jobs:
+`.github/workflows/ci.yml` runs on PRs into `develop` and does real work only when the source branch is `feature/*`. The jobs live in the reusable `checks.yml` (also called by CD):
 - `backend`: `./mvnw verify` against a Postgres service, with placeholder env values. `OPENROUTER_API_KEY` must be at least 10 characters, otherwise `AIProviderService.init()` crashes.
 - `frontend`: `npm ci`, `npm run lint`, `npm run build`.
 
 The aggregate `CI passed` job is the check to require in branch protection; it also fails for non-`feature/*` sources. ESLint must stay at 0 errors; warnings are allowed. `Frontend/skills/` is excluded from lint.
 
-### Deployment
-- Backend: there is no CI. The GitLab pipeline was removed, and the repo now lives on GitHub. `Backend/Dockerfile` (multi-stage, `prod` profile) and `Procfile` target PaaS hosts that inject `$PORT`.
-- Frontend: Vercel (`vercel.json` rewrites all paths to `index.html`).
+### Deployment (CD)
+`.github/workflows/cd.yml` delivers to one EC2 host; the full AWS setup (VPC, RDS, EC2, IAM role, GitHub secrets) is in `docs/deploy-aws.md`.
+- Runs on push to `main` or by hand (`ref`, `skip_checks`): `prepare` → `checks` (reusable `checks.yml`) → `build` (pushes `ghcr.io/<owner>/codequill-backend` and `codequill-frontend`, tagged with the 12-char SHA and `latest`) → `deploy` (environment `production`, approval gate) → smoke test of `PUBLIC_URL`.
+- `deploy/deploy.sh` (runner) copies `deploy/docker-compose.prod.yml` and `deploy/remote-deploy.sh` to `/opt/codequill` over SSH and runs the latter, which pulls, runs `docker compose up --wait`, and rolls back to `release.env.previous` if the release is not healthy. The server's `/opt/codequill/.env` (template `deploy/production.env.example`) holds the app secrets; it is never written by CI.
+- Stack: `web` = `Frontend/Dockerfile` (Vite build baked into Caddy; `Frontend/Caddyfile` serves the SPA, proxies `/api/*` to `backend:8080`, gets Let's Encrypt certificates for `SITE_ADDRESS`) and `backend` = `Backend/Dockerfile` (prod profile, `forward-headers-strategy: framework` behind Caddy). The database is Amazon RDS; S3 access comes from the instance's IAM role. Site and API share one origin, so `VITE_API_BASE_URL` is `${PUBLIC_URL}/api/v1` at image build time.
+- The container healthcheck and the smoke test use `/api/v1/actuator/health`, which is in `PUBLIC_ENDPOINTS` and reports DOWN when the database is unreachable.
 
 ## Backend architecture
 
