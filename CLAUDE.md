@@ -22,6 +22,7 @@ Codequill (renamed from BlogAI; the Java package `com.example.blogai`, the datab
 - `Backend/PROJECT_CONTEXT.md` is a long Vietnamese onboarding doc with the full endpoint table, entity list and env-var list. It is useful but partly stale (it predates `/ai/rewrite` and `/ai/review-prepublish`, and it claims errors use `ErrorCode.httpStatus`, which they don't). Trust the code over it.
 - `graphify-out/` (if present, git-ignored) is a generated knowledge graph. It was built **before** the 2026-11-25 package restructure, so rebuild it (`/graphify . --update`) before trusting its paths.
 - `docs/audit-2026-11-25.md` lists verified bugs (IDs H-*, M-*) and the planned fix order. Check it before touching auth, blog ownership, or chat.
+- `docs/audit-2026-11-28.md` is the production test of codequill.tech plus owner-reported issues (IDs S-*, M-*, U-*, separate from the 25/11 IDs) with a prioritized branch list. Check it before touching user DTOs, auth, the editor's image handling, theme, selects, notifications or the chat list.
 - `docker-compose.yml` (Postgres + pgAdmin) and `.env` live at the **repo root**. `.env.example` lists the variables.
 
 ## Commands
