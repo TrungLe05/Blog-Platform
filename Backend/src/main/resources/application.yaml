@@ -81,16 +81,18 @@ app:
   # (no email confirmation needed). Remove ADMIN_PASSWORD once the account exists.
   init:
     admin:
-      email: ${ADMIN_EMAIL}
-      password: ${ADMIN_PASSWORD}
-      full-name: ${ADMIN_FULL_NAME}
+      email: ${ADMIN_EMAIL:}
+      password: ${ADMIN_PASSWORD:}
+      full-name: ${ADMIN_FULL_NAME:Administrator}
   # Link from the admin overview to Grafana (system metrics); empty = no link
   admin:
-    grafana-url: ${GRAFANA_URL}
+    grafana-url: ${GRAFANA_URL:}
+  # Every ${VAR:default} below is set from .env (or the server env); the default only applies when
+  # the variable is missing, e.g. in CI. Without a default the app does not start (CI failed on that).
   # Sign-up confirmation email (audit 28/11 S-3): "log" writes the link to the log (dev), "ses" sends it with Amazon SES
   mail:
-    provider: ${MAIL_PROVIDER}
-    from: ${MAIL_FROM}
+    provider: ${MAIL_PROVIDER:log}
+    from: ${MAIL_FROM:no-reply@localhost}
   # Limits on the public auth endpoints, per client IP / email (audit 28/11 S-2); answers 429 + Retry-After
   rate-limit:
     enabled: true
@@ -103,8 +105,8 @@ app:
   # AI moderation of published stories (docs/admin-roadmap.md §3). auto-hide stays off until the
   # false-positive rate is measured (decision D-5): until then the model only flags stories for admins.
   moderation:
-    enabled: ${MODERATION_ENABLED}
-    auto-hide: ${MODERATION_AUTO_HIDE}
+    enabled: ${MODERATION_ENABLED:true}
+    auto-hide: ${MODERATION_AUTO_HIDE:false}
     hide-threshold: 0.85
     reports-to-flag: 3
     retry-interval: PT10M
