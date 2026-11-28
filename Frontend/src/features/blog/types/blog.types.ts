@@ -20,6 +20,8 @@ export interface BlogResponse {
   viewCount: number;
   tags: string[];
   createdAt?: string;
+  /** ISO-8601 (structured data); createdAt is dd/MM/yyyy for display. */
+  publishedAt?: string;
   updatedAt?: string;
   likeCount: number;
   likedByCurrentUser: boolean;

@@ -1,24 +1,30 @@
+import { lazy, Suspense } from "react";
+import { Route, Routes } from "react-router-dom";
 import ProtectedRoute from "@/app/routes/ProtectedRoute";
 import AdminRoute from "@/app/routes/AdminRoute";
-import AdminPage from "@/pages/AdminPage";
+import Layout from "@/app/layouts/Layout";
+import LoadingSpinner from "@/shared/components/common/LoadingSpinner";
+// Reading pages load with the app: they are what visitors and search engines open first.
 import BlogDetailPage from "@/pages/BlogDetailPage";
-import DashboardPage from "@/pages/DashboardPage";
 import ExplorePage from "@/pages/ExplorePage";
 import LandingPage from "@/pages/LandingPage";
-import LoginPage from "@/pages/LoginPage";
-import MessagingPage from "@/pages/MessagingPage";
 import NotFoundPage from "@/pages/NotFoundPage";
-import OAuth2Callback from "@/pages/Oauth2Callback";
-import RegisterPage from "@/pages/RegisterPage";
-import TwoFactorPage from "@/pages/TwoFactorPage";
-import UserDetailPage from "@/pages/UserDetailPage";
-import VerifyEmailPage from "@/pages/VerifyEmailPage";
-import { Route, Routes } from "react-router-dom";
-import Layout from "@/app/layouts/Layout";
+
+// Everything else is a separate chunk, loaded on first visit, so a reader coming from a search
+// result does not download the editor, chat or admin code (docs/seo.md: page speed).
+const LoginPage = lazy(() => import("@/pages/LoginPage"));
+const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
+const OAuth2Callback = lazy(() => import("@/pages/Oauth2Callback"));
+const TwoFactorPage = lazy(() => import("@/pages/TwoFactorPage"));
+const VerifyEmailPage = lazy(() => import("@/pages/VerifyEmailPage"));
+const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
+const MessagingPage = lazy(() => import("@/pages/MessagingPage"));
+const UserDetailPage = lazy(() => import("@/pages/UserDetailPage"));
+const AdminPage = lazy(() => import("@/pages/AdminPage"));
 
 export default function Router() {
   return (
-    <>
+    <Suspense fallback={<LoadingSpinner />}>
       <Routes>
         {/* No layout wrapper — full-screen pages */}
         <Route path="/login" element={<LoginPage />} />
@@ -45,6 +51,6 @@ export default function Router() {
           </Route>
         </Route>
       </Routes>
-    </>
+    </Suspense>
   );
 }

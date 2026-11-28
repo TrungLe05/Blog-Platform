@@ -162,7 +162,8 @@ public class BlogController {
                 .build();
     }
 
+    /** null for a visitor who is not signed in (public reads, e.g. a search engine). */
     private String getUserId(User user){
-        return user.getId().toString();
+        return user == null ? null : user.getId().toString();
     }
 }

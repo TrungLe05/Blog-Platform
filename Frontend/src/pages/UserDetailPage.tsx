@@ -6,8 +6,10 @@ import { useUserDetail } from "@/features/user/hooks/useUserDetail";
 import BlogListItem from "@/features/blog/components/BlogListItem";
 import Header from "@/app/layouts/Header";
 import { formatCount } from "@/features/blog/utils/blogFormat";
+import { useSeo } from "@/shared/lib/seo";
 
 export default function UserDetailPage() {
+  useSeo({ title: "Profile", noindex: true });
   const { userId } = useParams<{ userId: string }>();
   const {
     profileUser,

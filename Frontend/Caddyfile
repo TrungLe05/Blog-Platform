@@ -3,6 +3,11 @@
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
+	# Search engines (docs/seo.md): the backend builds both from the published stories and FRONTEND_URL.
+	# rewrite runs before handle, so these are proxied by the /api/* block below.
+	rewrite /sitemap.xml /api/v1/seo/sitemap.xml
+	rewrite /robots.txt /api/v1/seo/robots.txt
+
 	# Spring Boot: REST, OAuth2 login/callbacks, SockJS + WebSocket (/api/v1/ws)
 	handle /api/* {
 		# Actuator: only health is public; metrics are scraped inside the Docker network (admin-roadmap §4.2).

@@ -74,6 +74,12 @@ axiosClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // A visitor who never signed in has no session to refresh: let the page show its own state
+    // instead of redirecting to /login (that is what search engines saw on public pages).
+    if (!useAuthStore.getState().accessToken) {
+      return Promise.reject(error);
+    }
+
     if (isRefreshing) {
       return new Promise((resolve, reject) => {
         failedQueue.push({ resolve, reject });

@@ -66,7 +66,8 @@ class AuthSessionFlowTest {
 
     @Test
     void protectedEndpointsAnswer401JsonInsteadOfRedirect() throws Exception {
-        for (String path : new String[]{"/blogs", "/auth/me"}) {
+        // /blogs (the public feed) is open to visitors since docs/seo.md; /blogs/draft is the author's own list
+        for (String path : new String[]{"/blogs/draft", "/auth/me"}) {
             MockHttpServletResponse res = mvc.perform(get(path)).andReturn().getResponse();
 
             assertThat(res.getStatus()).as(path).isEqualTo(401);
