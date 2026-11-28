@@ -12,6 +12,25 @@ import TagPill from "@/features/blog/components/TagPill";
 import Avatar from "@/shared/components/common/Avatar";
 import RichContent from "@/shared/components/common/RichContent";
 import { formatBlogDate, formatCount, readingTime } from "@/features/blog/utils/blogFormat";
+import { absoluteUrl, SITE_NAME, snippet, useSeo } from "@/shared/lib/seo";
+import { BlogResponse } from "@/features/blog/types/blog.types";
+
+/** schema.org BlogPosting, so Google can show the story as an article (docs/seo.md). */
+function blogPostingJsonLd(blog: BlogResponse, url: string, description: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: blog.title.slice(0, 110),
+    description,
+    ...(blog.coverImageUrl ? { image: [blog.coverImageUrl] } : {}),
+    ...(blog.publishedAt ? { datePublished: blog.publishedAt } : {}),
+    ...(blog.updatedAt ? { dateModified: blog.updatedAt } : {}),
+    author: { "@type": "Person", name: blog.author.fullName },
+    publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: absoluteUrl("/favicon.svg") } },
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    ...(blog.tags?.length ? { keywords: blog.tags.join(", ") } : {}),
+  };
+}
 
 function ArticleSkeleton() {
   return (
@@ -39,6 +58,25 @@ export default function BlogDetailPage() {
     handleToggleLike,
     handleFollowAuthor,
   } = useBlogDetail(blogId);
+
+  // drafts and hidden stories are only visible to their author: never indexed
+  const indexable =
+    !!blogDetail && blogDetail.blogStatus === "PUBLISHED" && blogDetail.moderationState !== "HIDDEN";
+  const description = blogDetail ? snippet(blogDetail.summary || blogDetail.content) : undefined;
+  const path = blogId ? `/blog/${blogId}` : undefined;
+  useSeo(
+    blogDetail
+      ? {
+          title: blogDetail.title,
+          description,
+          path,
+          image: blogDetail.coverImageUrl,
+          type: "article",
+          noindex: !indexable,
+          jsonLd: indexable && path ? blogPostingJsonLd(blogDetail, absoluteUrl(path), description ?? "") : null,
+        }
+      : { title: isBlogLoading ? undefined : "Story not found", path, noindex: !isBlogLoading },
+  );
 
   const liked = !!blogDetail?.likedByCurrentUser;
   const signedIn = useAuthStore((s) => !!s.accessToken && !!s.user);

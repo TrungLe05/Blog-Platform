@@ -41,6 +41,8 @@ export function useBlogDetail(blogId: string | undefined) {
         if (cancelled) return;
         setBlogDetail(data.result);
 
+        // views are counted per signed-in reader; a visitor (or a search engine) only reads
+        if (!useAuthStore.getState().accessToken) return;
         const { data: viewData } = await blogApi.incrementView(blogId);
         if (cancelled) return;
         setBlogDetail((prev) =>
@@ -72,8 +74,14 @@ export function useBlogDetail(blogId: string | undefined) {
     navigate("/explore", { state: { selectedTag: tag } });
   };
 
+  const signInFirst = () => {
+    toast("Sign in to like stories and follow writers.");
+    navigate("/login", { state: { from: `/blog/${blogId}` } });
+  };
+
   const handleToggleLike = async () => {
     if (!blogId || isLiking) return;
+    if (!user) return signInFirst();
     setIsLiking(true);
     try {
       const { data } = await blogApi.toggleLike(blogId);
@@ -95,6 +103,7 @@ export function useBlogDetail(blogId: string | undefined) {
 
   const handleFollowAuthor = async () => {
     if (!blogDetail?.author?.id || isFollowLoading || isBlogLoading) return;
+    if (!user) return signInFirst();
     setIsFollowLoading(true);
     try {
       if (isFollowing) {

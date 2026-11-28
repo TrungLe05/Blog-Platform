@@ -17,8 +17,10 @@ import ChatWindow from "@/features/messages/components/ChatWindow";
 import ImageLightbox from "@/features/messages/components/ImageLightbox";
 import ConversationList from "@/features/messages/components/ConversationList";
 import { ConversationResponse } from "@/features/messages/types/message.types";
+import { useSeo } from "@/shared/lib/seo";
 
 export default function MessagingPage() {
+  useSeo({ title: "Messages", noindex: true });
   const { user } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();

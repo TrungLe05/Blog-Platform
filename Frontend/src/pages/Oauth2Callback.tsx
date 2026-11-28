@@ -3,8 +3,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { authApi } from "@/features/auth/api/authApi";
 import { userApi } from "@/features/user/api/userApi";
 import useAuthStore from "@/features/auth/stores/authStore";
+import { useSeo } from "@/shared/lib/seo";
 
 const OAuth2Callback = () => {
+  useSeo({ title: "Signing in", noindex: true });
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const auth = useAuthStore();

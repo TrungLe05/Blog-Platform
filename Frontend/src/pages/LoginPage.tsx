@@ -8,6 +8,7 @@ import { userApi } from "@/features/user/api/userApi";
 import { AuthShell, Divider, OAuthButtons } from "@/features/auth/components/AuthShell";
 import { ResendVerificationButton } from "@/features/auth/components/ResendVerificationButton";
 import { apiErrorCode, apiErrorStatus, tooManyRequestsMessage } from "@/shared/api/apiError";
+import { useSeo } from "@/shared/lib/seo";
 
 /** ErrorCode.EMAIL_NOT_VERIFIED on the backend */
 const EMAIL_NOT_VERIFIED = 2013;
@@ -16,6 +17,7 @@ const ACCOUNT_SUSPENDED = 2005;
 const SUSPENDED_MESSAGE = "This account is suspended. If you think this is a mistake, contact the Codequill team.";
 
 function LoginPage() {
+  useSeo({ title: "Sign in", noindex: true });
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

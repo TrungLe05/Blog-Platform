@@ -4,9 +4,11 @@ import { CheckCircle2, Loader2, MailWarning } from "lucide-react";
 import { authApi } from "@/features/auth/api/authApi";
 import { AuthShell } from "@/features/auth/components/AuthShell";
 import { extractApiError } from "@/shared/api/apiError";
+import { useSeo } from "@/shared/lib/seo";
 
 /** Opened from the confirmation email: /verify-email?token=… (audit 28/11 S-3). */
 function VerifyEmailPage() {
+  useSeo({ title: "Confirm your email", noindex: true });
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
   const [state, setState] = useState<"checking" | "done" | "failed">(token ? "checking" : "failed");

@@ -6,6 +6,7 @@ import { authApi } from "@/features/auth/api/authApi";
 import { extractApiError } from "@/shared/api/apiError";
 import { AuthShell, Divider, OAuthButtons } from "@/features/auth/components/AuthShell";
 import { ResendVerificationButton } from "@/features/auth/components/ResendVerificationButton";
+import { useSeo } from "@/shared/lib/seo";
 
 type Field = "name" | "email" | "password" | "confirm";
 
@@ -28,6 +29,7 @@ const FEATURES = [
 ];
 
 function RegisterPage() {
+  useSeo({ title: "Create your account", noindex: true });
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState<Record<Field, string>>({ name: "", email: "", password: "", confirm: "" });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});

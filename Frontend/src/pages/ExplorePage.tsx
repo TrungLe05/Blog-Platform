@@ -3,8 +3,10 @@ import LoadingSpinner from "@/shared/components/common/LoadingSpinner";
 import BlogCard from "@/features/blog/components/BlogCard";
 import { Select } from "@/shared/components/ui/select";
 import { useExplore } from "@/features/blog/hooks/useExplore";
+import { useSeo } from "@/shared/lib/seo";
 
 export default function ExplorePage() {
+  useSeo({ title: "Explore stories", path: "/explore", description: "Browse technical stories on Codequill by topic: backend, frontend, DevOps, AI and more, written by developers." });
   const {
     search,
     setSearch,

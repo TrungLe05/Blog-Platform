@@ -8,6 +8,7 @@ import BlogCardMini from "@/features/blog/components/BlogCardMini";
 import useAuthStore from "@/features/auth/stores/authStore";
 import { extractApiError } from "@/shared/api/apiError";
 import { BlogResponse, TagStatsResponse } from "@/features/blog/types/blog.types";
+import { useSeo } from "@/shared/lib/seo";
 
 const ALL = "For you";
 
@@ -35,6 +36,7 @@ function FeedSkeleton() {
 }
 
 function LandingPage() {
+  useSeo({ path: "/", description: "Codequill is a blog for software engineers: read and write technical stories, with an AI writing assistant, and follow the writers you like." });
   const navigate = useNavigate();
   const accessToken = useAuthStore((s) => s.accessToken);
   const [mostRead, setMostRead] = useState<BlogResponse[]>([]);
@@ -48,12 +50,12 @@ function LandingPage() {
     const fetchAll = async () => {
       setLoading(true);
       try {
-        // Only /blogs/4-viewest is public; the full feed and tag stats need a session.
-        const viewest = blogApi.get4BlogViewest();
+        // All three are public reads, so visitors and search engines see (and can follow links to)
+        // the latest stories too (docs/seo.md).
         const [mostReadRes, feedRes, tagRes] = await Promise.all([
-          viewest,
-          accessToken ? blogApi.getAllBlog() : Promise.resolve(null),
-          accessToken ? tagApi.getTopTagsByViews(8) : Promise.resolve(null),
+          blogApi.get4BlogViewest(),
+          blogApi.getAllBlog(),
+          tagApi.getTopTagsByViews(8),
         ]);
         if (cancelled) return;
         setMostRead(mostReadRes.data.result ?? []);
@@ -105,75 +107,59 @@ function LandingPage() {
 
       <div className="mx-auto flex max-w-[1336px] flex-wrap justify-center gap-x-18 px-6">
         <section className="min-w-0 max-w-[728px] flex-[999_1_560px] pb-16 pt-7">
-          {accessToken ? (
-            <>
-              <nav aria-label="Feed" className="tabs">
-                {tabs.map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    className="tab"
-                    aria-selected={activeTab === tab}
-                    onClick={() => setActiveTab(tab)}
-                  >
-                    {tab}
-                  </button>
-                ))}
-              </nav>
-              {loading ? (
-                <FeedSkeleton />
-              ) : visibleFeed.length === 0 ? (
-                <div className="flex flex-col items-start gap-3 py-16">
-                  <p className="font-serif text-xl font-bold">Nothing here yet</p>
-                  <p className="text-muted-foreground">Be the first to write about this.</p>
-                  <Link to="/dashboard" className="btn btn-primary mt-2">
-                    Write a story
-                  </Link>
-                </div>
-              ) : (
-                visibleFeed.map((blog) => <BlogListItem key={blog.blogId} blog={blog} onTagClick={goToTag} />)
-              )}
-            </>
+          <nav aria-label="Feed" className="tabs">
+            {tabs.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                className="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+              >
+                {tab}
+              </button>
+            ))}
+          </nav>
+          {loading ? (
+            <FeedSkeleton />
+          ) : visibleFeed.length === 0 ? (
+            <div className="flex flex-col items-start gap-3 py-16">
+              <p className="font-serif text-xl font-bold">Nothing here yet</p>
+              <p className="text-muted-foreground">Be the first to write about this.</p>
+              <Link to="/dashboard" className="btn btn-primary mt-2">
+                Write a story
+              </Link>
+            </div>
           ) : (
-            <>
-              <h2 className="border-b border-border pb-4 text-base font-semibold">Most read this week</h2>
-              {loading ? <FeedSkeleton /> : mostRead.map((blog) => <BlogListItem key={blog.blogId} blog={blog} />)}
-              <div className="pt-8">
-                <Link to="/register" className="text-sm font-medium text-brand hover:underline">
-                  Create a free account to see every story
-                </Link>
-              </div>
-            </>
+            visibleFeed.map((blog) => <BlogListItem key={blog.blogId} blog={blog} onTagClick={goToTag} />)
           )}
         </section>
 
-        {accessToken && (
-          <aside className="hidden max-w-[340px] min-w-0 flex-[1_1_300px] flex-col gap-10 border-l border-border pb-16 pl-10 pt-10 lg:flex">
-            {mostRead.length > 0 && (
-              <section className="flex flex-col gap-5">
-                <h3 className="text-[15px] font-semibold">Most read this week</h3>
-                {mostRead.map((blog, i) => (
-                  <BlogCardMini key={blog.blogId} blog={blog} rank={i + 1} />
+        <aside className="hidden max-w-[340px] min-w-0 flex-[1_1_300px] flex-col gap-10 border-l border-border pb-16 pl-10 pt-10 lg:flex">
+          {mostRead.length > 0 && (
+            <section className="flex flex-col gap-5">
+              <h3 className="text-[15px] font-semibold">Most read this week</h3>
+              {mostRead.map((blog, i) => (
+                <BlogCardMini key={blog.blogId} blog={blog} rank={i + 1} />
+              ))}
+            </section>
+          )}
+          {tags.length > 0 && (
+            <section className="flex flex-col gap-4">
+              <h3 className="text-[15px] font-semibold">Recommended topics</h3>
+              <div className="flex flex-wrap gap-2">
+                {tags.map((t) => (
+                  <button key={t.tag} type="button" className="chip text-sm" onClick={() => goToTag(t.tag)}>
+                    {t.tag}
+                  </button>
                 ))}
-              </section>
-            )}
-            {tags.length > 0 && (
-              <section className="flex flex-col gap-4">
-                <h3 className="text-[15px] font-semibold">Recommended topics</h3>
-                <div className="flex flex-wrap gap-2">
-                  {tags.map((t) => (
-                    <button key={t.tag} type="button" className="chip text-sm" onClick={() => goToTag(t.tag)}>
-                      {t.tag}
-                    </button>
-                  ))}
-                </div>
-                <Link to="/explore" className="text-sm text-brand hover:underline">
-                  See more topics
-                </Link>
-              </section>
-            )}
-          </aside>
-        )}
+              </div>
+              <Link to="/explore" className="text-sm text-brand hover:underline">
+                See more topics
+              </Link>
+            </section>
+          )}
+        </aside>
       </div>
     </main>
   );
