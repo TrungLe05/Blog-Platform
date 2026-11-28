@@ -5,13 +5,13 @@ import followApi from "@/features/user/api/followApi";
 import { userApi } from "@/features/user/api/userApi";
 import useAuthStore from "@/features/auth/stores/authStore";
 import { extractApiError } from "@/shared/api/apiError";
-import { User } from "@/features/user/types/user.types";
+import { PublicUser } from "@/features/user/types/user.types";
 import { BlogResponse } from "@/features/blog/types/blog.types";
 
 export function useUserDetail(userId: string | undefined) {
   const { user: currentUser } = useAuthStore();
 
-  const [profileUser, setProfileUser] = useState<User | null>(null);
+  const [profileUser, setProfileUser] = useState<PublicUser | null>(null);
   const [blogs, setBlogs] = useState<BlogResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isFollowLoading, setIsFollowLoading] = useState(false);

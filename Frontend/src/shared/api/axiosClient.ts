@@ -12,6 +12,8 @@ const NO_AUTH_HEADER_PATHS = [
   "/auth/introspect",
   "/auth/refresh-token",
   "/auth/oauth2/exchange",
+  "/auth/verify-email",
+  "/auth/resend-verification",
 ];
 
 const axiosClient = axios.create({

@@ -102,9 +102,13 @@ export default function MessagingPage() {
 
   // Auto-focus from notification
   useEffect(() => {
+    // from a notification: a conversation id (NEW_MESSAGE) or the other user's id (CHAT_UNLOCKED)
     const focusId = location.state?.focusConversationId as string | undefined;
-    if (!focusId || conversations.length === 0) return;
-    const target = conversations.find((c) => c.id === focusId);
+    const focusUserId = location.state?.focusUserId as string | undefined;
+    if ((!focusId && !focusUserId) || conversations.length === 0) return;
+    const target = conversations.find((c) =>
+      focusId ? c.id === focusId : c.otherUser.id === focusUserId,
+    );
     if (target) {
       handleSelectConv(target);
       // Xoá state của React Router để useEffect không bị trigger lại khi conversations thay đổi
@@ -260,10 +264,7 @@ export default function MessagingPage() {
 
   const filteredConvs = conversations.filter((c) => {
     const q = searchQuery.toLowerCase();
-    return (
-      c.otherUser.fullName.toLowerCase().includes(q) ||
-      c.otherUser.email.toLowerCase().includes(q)
-    );
+    return c.otherUser.fullName.toLowerCase().includes(q);
   });
 
   return (

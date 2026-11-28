@@ -2,6 +2,7 @@ import { User } from "@/features/user/types/user.types";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import useWebSocketStore from "@/shared/realtime/websocketStore";
+import { applyTheme, getSavedTheme } from "@/shared/lib/theme";
 
 interface AuthState {
   accessToken: string | null;
@@ -21,9 +22,15 @@ const useAuthStore = create<AuthState>()(
       tempToken: null,
       user: null,
       _hasHydrated: false,
-      setAuth: (accessToken, tempToken, user) => set({ accessToken, tempToken, user }),
+      setAuth: (accessToken, tempToken, user) => {
+        set({ accessToken, tempToken, user });
+        applyTheme(getSavedTheme(user?.id ?? null)); // each account has its own theme (M-5)
+      },
       setHasHydrated: (state) => set({ _hasHydrated: state }),
-      setUser: (user) => set((state) => ({ ...state, user })), // ← thêm cái này
+      setUser: (user) => {
+        set((state) => ({ ...state, user }));
+        applyTheme(getSavedTheme(user?.id ?? null));
+      },
       logout: () => {
         // Close the STOMP session too: otherwise the next login in this tab reuses the
         // previous user's socket and notifications (connect() skips an active client).
@@ -32,6 +39,7 @@ const useAuthStore = create<AuthState>()(
         localStorage.removeItem("refreshToken");
         localStorage.removeItem("temp-token");
         set({ accessToken: null, tempToken: null, user: null });
+        applyTheme(getSavedTheme(null)); // back to the guest theme
       },
     }),
     {

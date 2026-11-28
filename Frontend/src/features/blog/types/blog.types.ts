@@ -1,4 +1,4 @@
-import { User } from "@/features/user/types/user.types";
+import { PublicUser } from "@/features/user/types/user.types";
 
 export interface CreateBlogRequest {
   title: string;
@@ -15,7 +15,7 @@ export interface BlogResponse {
   content: string;
   summary?: string;
   coverImageUrl?: string;
-  author: User;
+  author: PublicUser;
   blogStatus: "PUBLISHED" | "DRAFT" | "SCHEDULED";
   viewCount: number;
   tags: string[];

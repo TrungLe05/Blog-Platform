@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
 import Avatar from "@/shared/components/common/Avatar";
-import { User } from "@/features/user/types/user.types";
+import { PublicUser } from "@/features/user/types/user.types";
 
 interface FollowModalProps {
   mode: "followers" | "following" | null;
-  followers: User[];
-  following: User[];
+  followers: PublicUser[];
+  following: PublicUser[];
   onClose: () => void;
   onUnfollow: (id: string) => void;
 }
@@ -31,7 +31,6 @@ function FollowModal({ mode, followers, following, onClose, onUnfollow }: Follow
                 <Avatar src={u.avatarUrl} name={u.fullName} className="size-10" />
                 <Link to={`/user/${u.id}`} onClick={onClose} className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium hover:underline">{u.fullName}</p>
-                  <p className="truncate text-xs text-muted-foreground">{u.email}</p>
                 </Link>
                 {mode === "following" && (
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => onUnfollow(u.id)}>

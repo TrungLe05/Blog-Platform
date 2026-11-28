@@ -65,10 +65,7 @@ export default function ChatWindow({
         </button>
         <Link to={`/user/${conv.otherUser.id}`} className="flex min-w-0 flex-1 items-center gap-3">
           <Avatar src={conv.otherUser.avatarUrl} name={conv.otherUser.fullName} className="size-[38px]" textClassName="text-xs" />
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-[15px] font-semibold hover:underline">{conv.otherUser.fullName}</span>
-            <span className="truncate text-xs text-muted-foreground">{conv.otherUser.email}</span>
-          </span>
+          <span className="truncate text-[15px] font-semibold hover:underline">{conv.otherUser.fullName}</span>
         </Link>
         <button
           type="button"
@@ -89,6 +86,17 @@ export default function ChatWindow({
         {isLoadingMore && <p className="py-2 text-center text-xs text-muted-foreground">Loading earlier messages…</p>}
         {!hasMore && messages.length > 0 && (
           <p className="py-2 text-center text-xs text-muted-foreground">This is the start of your conversation</p>
+        )}
+
+        {/* A new chat: say what it is instead of an empty pane (U-5). lastMessage avoids a flash while history loads. */}
+        {messages.length === 0 && !conv.lastMessage && !isLoadingMore && (
+          <div className="m-auto flex max-w-[320px] flex-col items-center gap-2 py-10 text-center">
+            <Avatar src={conv.otherUser.avatarUrl} name={conv.otherUser.fullName} className="mb-1 size-16" textClassName="text-lg" />
+            <p className="text-base font-semibold">{conv.otherUser.fullName}</p>
+            <p className="text-sm text-muted-foreground">
+              You follow each other now. Send the first message to say hello.
+            </p>
+          </div>
         )}
 
         {messages.map((msg, idx) => (

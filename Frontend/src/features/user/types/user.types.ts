@@ -1,8 +1,13 @@
-export interface User {
+/** What the API shows about other people: no email or role (audit 28/11 S-1). */
+export interface PublicUser {
   id: string;
-  email: string;
   fullName: string;
   avatarUrl: string;
-  role: "USER" | "ADMIN";
   following?: boolean;
+}
+
+/** The signed-in user, from /auth/me. */
+export interface User extends PublicUser {
+  email: string;
+  role: "USER" | "ADMIN";
 }

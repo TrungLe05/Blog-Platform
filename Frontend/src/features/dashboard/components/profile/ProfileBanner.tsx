@@ -2,15 +2,15 @@ import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { Camera } from "lucide-react";
 import Avatar from "@/shared/components/common/Avatar";
-import { User } from "@/features/user/types/user.types";
+import { PublicUser, User } from "@/features/user/types/user.types";
 import { BlogResponse } from "@/features/blog/types/blog.types";
 
 interface ProfileBannerProps {
   user: User | null;
   avatarPreview: string | undefined;
   form: { fullName: string; email: string; avatarUrl: string };
-  followers: User[];
-  following: User[];
+  followers: PublicUser[];
+  following: PublicUser[];
   myPublishBlog: BlogResponse[];
   myDraftBlog: BlogResponse[];
   fmtNum: (n: number) => string;

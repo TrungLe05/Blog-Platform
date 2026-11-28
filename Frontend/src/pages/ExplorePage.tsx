@@ -1,6 +1,7 @@
 import { Search, ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 import LoadingSpinner from "@/shared/components/common/LoadingSpinner";
 import BlogCard from "@/features/blog/components/BlogCard";
+import { Select } from "@/shared/components/ui/select";
 import { useExplore } from "@/features/blog/hooks/useExplore";
 
 export default function ExplorePage() {
@@ -110,20 +111,17 @@ export default function ExplorePage() {
           <span className="text-sm text-muted-foreground">
             {filteredAndSorted.length} {filteredAndSorted.length === 1 ? "story" : "stories"}
           </span>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             Sort by
-            <select
+            <Select
+              size="sm"
+              aria-label="Sort by"
               value={activeSort}
-              onChange={(e) => setActiveSort(e.target.value as (typeof SORTS)[number])}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 text-sm font-medium text-foreground"
-            >
-              {SORTS.map((sort) => (
-                <option key={sort} value={sort}>
-                  {sort}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={SORTS.map((sort) => ({ value: sort, label: sort }))}
+              onValueChange={setActiveSort}
+              className="h-9 w-auto min-w-[140px] border-border"
+            />
+          </div>
         </div>
 
         {paginated.length > 0 ? (

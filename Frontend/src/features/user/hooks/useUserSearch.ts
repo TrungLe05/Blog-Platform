@@ -1,13 +1,13 @@
-import { User } from "@/features/user/types/user.types";
+import { PublicUser } from "@/features/user/types/user.types";
 import { userApi, PagedResponse } from "@/features/user/api/userApi";
 import { useEffect, useRef, useState } from "react";
 
 interface UseUserSearchResult {
   keyword: string;
   setKeyword: (v: string) => void;
-  results: User[];
+  results: PublicUser[];
   isLoading: boolean;
-  pagination: Omit<PagedResponse<User>, "items"> | null;
+  pagination: Omit<PagedResponse<PublicUser>, "items"> | null;
   loadMore: () => void;
   clear: () => void;
 }
@@ -16,10 +16,10 @@ const DEBOUNCE_MS = 300;
 
 export function useUserSearch(): UseUserSearchResult {
   const [keyword, setKeyword] = useState("");
-  const [results, setResults] = useState<User[]>([]);
+  const [results, setResults] = useState<PublicUser[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [pagination, setPagination] = useState<Omit<
-    PagedResponse<User>,
+    PagedResponse<PublicUser>,
     "items"
   > | null>(null);
 
