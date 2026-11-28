@@ -41,7 +41,6 @@ export default function MessageSettings({ conv, messages, onImageClick }: Props)
       <div className="flex flex-col items-center gap-1 text-center">
         <Avatar src={conv.otherUser.avatarUrl} name={conv.otherUser.fullName} className="mb-2 size-20" textClassName="text-xl" />
         <p className="text-base font-semibold">{conv.otherUser.fullName}</p>
-        <p className="text-[13px] text-muted-foreground">{conv.otherUser.email}</p>
         <Link to={`/user/${conv.otherUser.id}`} className="btn btn-outline btn-sm mt-3">
           View profile
         </Link>

@@ -1,4 +1,4 @@
-import { User } from "@/features/user/types/user.types";
+import { PublicUser } from "@/features/user/types/user.types";
 
 export interface CreateBlogRequest {
   title: string;
@@ -15,7 +15,7 @@ export interface BlogResponse {
   content: string;
   summary?: string;
   coverImageUrl?: string;
-  author: User;
+  author: PublicUser;
   blogStatus: "PUBLISHED" | "DRAFT" | "SCHEDULED";
   viewCount: number;
   tags: string[];
@@ -23,6 +23,8 @@ export interface BlogResponse {
   updatedAt?: string;
   likeCount: number;
   likedByCurrentUser: boolean;
+  /** Author only (admin-roadmap §3.5): NONE, PENDING, FLAGGED, HIDDEN or CLEARED. */
+  moderationState?: "NONE" | "PENDING" | "FLAGGED" | "HIDDEN" | "CLEARED" | null;
 }
 
 export interface TagResponse{

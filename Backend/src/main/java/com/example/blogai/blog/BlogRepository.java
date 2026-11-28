@@ -3,6 +3,7 @@ package com.example.blogai.blog;
 import com.example.blogai.blog.entity.Blog;
 import com.example.blogai.blog.entity.BlogStatus;
 import com.example.blogai.blog.entity.BlogTag;
+import com.example.blogai.blog.entity.ModerationState;
 import com.example.blogai.user.entity.User;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,12 +21,44 @@ public interface BlogRepository extends JpaRepository<Blog, UUID> {
     List<Blog> findByAuthor(User user);
     List<Blog> findByAuthorIdAndStatus(UUID authorId, BlogStatus status);
 
-    /** Public feed: chỉ bài đã publish, mới nhất trước. */
-    List<Blog> findByStatusOrderByCreatedAtDesc(BlogStatus status);
+    /** Public feed: published and not hidden by moderation, newest first. */
+    default List<Blog> findPublicFeed() {
+        return findByStatusAndModerationStateNotOrderByCreatedAtDesc(BlogStatus.PUBLISHED, ModerationState.HIDDEN);
+    }
+
+    List<Blog> findByStatusAndModerationStateNotOrderByCreatedAtDesc(BlogStatus status, ModerationState excluded);
+
+    /** A writer's public stories (their profile page): published and not hidden. */
+    List<Blog> findByAuthorIdAndStatusAndModerationStateNot(UUID authorId, BlogStatus status, ModerationState excluded);
+
+    long countByAuthorIdAndStatus(UUID authorId, BlogStatus status);
+
+    long countByAuthorIdAndModerationState(UUID authorId, ModerationState state);
+
+    long countByStatus(BlogStatus status);
+
+    long countByModerationState(ModerationState state);
+
+    long countByStatusAndCreatedAtAfter(BlogStatus status, java.time.Instant after);
+
+    List<Blog> findTop50ByModerationStateOrderByUpdatedAtAsc(ModerationState state);
+
+    /**
+     * Moderation changes only these columns, never the whole row: the async check must not
+     * overwrite an edit the author saved meanwhile, nor bump updated_at.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Blog b SET b.moderationState = :state WHERE b.id = :id")
+    int updateModerationState(@Param("id") UUID id, @Param("state") ModerationState state);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Blog b SET b.moderationState = :state, b.moderatedHash = :hash WHERE b.id = :id")
+    int updateModeration(@Param("id") UUID id, @Param("state") ModerationState state, @Param("hash") String hash);
 
     @Query("""
             SELECT DISTINCT b FROM Blog b JOIN b.blogTags bt
             WHERE bt.tag.tag IN :tags AND b.id <> :currentBlogId AND b.status = :status
+              AND b.moderationState <> com.example.blogai.blog.entity.ModerationState.HIDDEN
             """)
     List<Blog> findBlogsByTagList(@Param("tags") Set<String> tags,
                                   @Param("currentBlogId") UUID currentBlogId,
@@ -36,6 +69,6 @@ public interface BlogRepository extends JpaRepository<Blog, UUID> {
     void incrementViewCount(@Param("blogId") UUID blogId);
 
     /** Top 4 bài publish nhiều lượt xem nhất (trước đây không có LIMIT, trả toàn bộ — audit M-8). */
-    List<Blog> findTop4ByStatusOrderByViewCountDesc(BlogStatus status);
+    List<Blog> findTop4ByStatusAndModerationStateNotOrderByViewCountDesc(BlogStatus status, ModerationState excluded);
 
 }

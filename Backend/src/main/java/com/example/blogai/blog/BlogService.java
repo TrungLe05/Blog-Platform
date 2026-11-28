@@ -7,6 +7,7 @@ import com.example.blogai.blog.entity.Blog;
 import com.example.blogai.blog.entity.BlogStatus;
 import com.example.blogai.blog.entity.BlogTag;
 import com.example.blogai.blog.entity.BlogTagId;
+import com.example.blogai.blog.entity.ModerationState;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.follow.FollowRepository;
@@ -25,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.ZoneId;
@@ -51,6 +54,8 @@ public class BlogService {
     BlogLikeRepository blogLikeRepository;
     BlogViewRepository blogViewRepository;
     FollowRepository followRepository;
+    /** Published text goes to the moderation model after commit (docs/admin-roadmap.md §3.3). */
+    com.example.blogai.moderation.ModerationService moderationService;
 
 
     // ==================== PRIVATE HELPERS ====================
@@ -74,6 +79,10 @@ public class BlogService {
         boolean isAuthor = currentUserId != null
                 && blog.getAuthor().getId().equals(UUID.fromString(currentUserId));
         if (blog.getStatus() != BlogStatus.PUBLISHED && !isAuthor) {
+            throw new AppException(ErrorCode.BLOG_NOT_EXISTED);
+        }
+        // hidden by moderation: like a draft, only the author sees it (admin-roadmap §3.4)
+        if (blog.getModerationState() == ModerationState.HIDDEN && !isAuthor) {
             throw new AppException(ErrorCode.BLOG_NOT_EXISTED);
         }
         return blog;
@@ -143,7 +152,7 @@ public class BlogService {
                 followRepository.existsByFollowerIdAndFollowingId(
                         currentUserId, blog.getAuthor().getId());
 
-        response.setAuthor(userMapper.toResponse(blog.getAuthor(),isFollowing));
+        response.setAuthor(userMapper.toPublicResponse(blog.getAuthor(), isFollowing));
         response.setBlogStatus(blog.getStatus().name());
         response.setTags(getTagsByBlogId(blog.getId()));
         return response;
@@ -210,6 +219,7 @@ public class BlogService {
         if (coverUrl != null) blog.setCoverImageUrl(coverUrl);
 
         // 4. Update blog với đầy đủ data
+        if (blogStatus == BlogStatus.PUBLISHED) moderationService.requestCheck(blog);
         blogRepository.save(blog);
         saveBlogTags(blog, validTagMap);
 
@@ -219,7 +229,7 @@ public class BlogService {
     }
 
     public List<BlogResponse> getAllBlogs() {
-        return blogRepository.findByStatusOrderByCreatedAtDesc(BlogStatus.PUBLISHED).stream()
+        return blogRepository.findPublicFeed().stream()
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);
                     response.setTags(getTagsByBlogId(blog.getId()));
@@ -236,6 +246,7 @@ public class BlogService {
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);
                     response.setTags(getTagsByBlogId(blog.getId()));
+                    response.setModerationState(blog.getModerationState().name());
                     return response;
                 })
                 .toList();
@@ -248,6 +259,7 @@ public class BlogService {
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);
                     response.setTags(getTagsByBlogId(blog.getId()));
+                    response.setModerationState(blog.getModerationState().name());
                     return response;
                 })
                 .toList();
@@ -260,6 +272,9 @@ public class BlogService {
         BlogResponse response = buildResponse(blog, uid);
         response.setTags(getTagsByBlogId(blogId));
         setLikeInfo(response, blogId, currentUserId);
+        if (uid != null && blog.getAuthor().getId().equals(uid)) {
+            response.setModerationState(blog.getModerationState().name());
+        }
         return response;
     }
 
@@ -269,6 +284,7 @@ public class BlogService {
                 .map(blog -> {
                     BlogResponse response = buildResponse(blog);
                     response.setTags(getTagsByBlogId(blog.getId()));
+                    response.setModerationState(blog.getModerationState().name());
                     return response;
                 })
                 .toList();
@@ -295,9 +311,28 @@ public class BlogService {
         blogTagRepository.deleteAllByIdBlogId(blogId);
         saveBlogTags(blog, validTagMap);
 
+        // an edit to a published story is checked again (unchanged text is skipped by hash)
+        if (blog.getStatus() == BlogStatus.PUBLISHED) moderationService.requestCheck(blog);
         BlogResponse response = buildResponse(blogRepository.save(blog));
         response.setTags(new ArrayList<>(validTagMap.keySet()));
+        cleanUpImagesAfterCommit(blogId.toString(), blog.getContent());
         return response;
+    }
+
+    /**
+     * Removes content images the saved HTML no longer uses (audit 28/11 M-3). Runs after commit,
+     * so a failed save never deletes images the previous version still shows.
+     */
+    private void cleanUpImagesAfterCommit(String blogId, String content) {
+        Runnable cleanUp = () -> storageService.deleteUnreferencedBlogImages(blogId, content);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() { cleanUp.run(); }
+            });
+        } else {
+            cleanUp.run();
+        }
     }
 
     public void deleteBlog(UUID blogId, String currentUserId) {
@@ -309,12 +344,14 @@ public class BlogService {
         // Xóa toàn bộ ảnh của blog trên S3 (blogs/{blogId}/)
         storageService.deleteBlogFolder(blogId.toString());
     }
+    @Transactional
     public BlogResponse publishBlog(UUID blogId, String currentUserId) {
         Blog blog = findOwnedBlog(blogId, currentUserId);
         if (BlogStatus.PUBLISHED.equals(blog.getStatus())) return null;
         // drafts may be saved without a cover, published posts need one
         if (blog.getCoverImageUrl() == null) throw new AppException(ErrorCode.BLOG_COVER_IMAGE_REQUIRED);
         blog.setStatus(BlogStatus.PUBLISHED);
+        moderationService.requestCheck(blog);
         blogRepository.save(blog);
         return buildResponse(blog);
     }
@@ -372,7 +409,7 @@ public class BlogService {
     }
 
     public List<BlogResponse> get4BlogViewest(){
-        var blog = blogRepository.findTop4ByStatusOrderByViewCountDesc(BlogStatus.PUBLISHED);
+        var blog = blogRepository.findTop4ByStatusAndModerationStateNotOrderByViewCountDesc(BlogStatus.PUBLISHED, ModerationState.HIDDEN);
         return blog.stream().map(b -> {
             var response = buildResponse(b);
             setLikeInfo(response, b.getId(), null);
@@ -381,7 +418,7 @@ public class BlogService {
     }
 
     public List<BlogResponse> getAllBlogPublishByUserId(UUID userId, UUID currentUserId){
-        return blogRepository.findByAuthorIdAndStatus(userId, BlogStatus.PUBLISHED)
+        return blogRepository.findByAuthorIdAndStatusAndModerationStateNot(userId, BlogStatus.PUBLISHED, ModerationState.HIDDEN)
                 .stream().map(b -> {
                     var response = buildResponse(b, currentUserId);
                     setLikeInfo(response,b.getId(),currentUserId.toString());

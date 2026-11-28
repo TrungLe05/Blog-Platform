@@ -45,6 +45,13 @@ function BlogPostCard({ post, type, fmtNum, onMarkDelete, onConfirmDelete, onCan
         {post.summary && <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{post.summary}</p>}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
           {type === "draft" && <span className="chip px-2 py-0.5 text-xs">Draft</span>}
+          {/* only the author sees these (admin-roadmap §3.5) */}
+          {post.moderationState === "HIDDEN" && (
+            <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">Hidden</span>
+          )}
+          {post.moderationState === "FLAGGED" && (
+            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">Under review</span>
+          )}
           {post.createdAt && <span>{formatBlogDate(post.createdAt)}</span>}
           {type === "published" && (
             <>

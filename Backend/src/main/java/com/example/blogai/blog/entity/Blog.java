@@ -71,6 +71,15 @@ public class Blog {
     @UpdateTimestamp
     private Instant updatedAt = Instant.now();
 
+    /** docs/admin-roadmap.md §3.5: NONE, PENDING, FLAGGED, HIDDEN or CLEARED. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moderation_state", nullable = false, length = 16)
+    private ModerationState moderationState = ModerationState.NONE;
+
+    /** SHA-256 of the text the model last checked; an unchanged story is not sent again. */
+    @Column(name = "moderated_hash", length = 64)
+    private String moderatedHash;
+
     @OneToMany(mappedBy = "blog", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<BlogTag> blogTags = new HashSet<>();
 

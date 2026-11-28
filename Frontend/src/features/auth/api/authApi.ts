@@ -26,6 +26,12 @@ export const authApi = {
   loginWithGithub: () =>
     (window.location.href = `${import.meta.env.VITE_API_BASE_URL}/oauth2/authorization/github`),
   logout: () => axiosClient.post("/auth/logout"),
+
+  /** Email confirmation for local sign-ups (audit 28/11 S-3). */
+  verifyEmail: (token: string) =>
+    axiosClient.post<ApiResponse<void>>("/auth/verify-email", { token }),
+  resendVerification: (email: string) =>
+    axiosClient.post<ApiResponse<void>>("/auth/resend-verification", { email }),
   changePassword: (data: ChangePasswordRequest) =>
     axiosClient.put<ApiResponse<User>>("/auth/me/change-password", data),
 

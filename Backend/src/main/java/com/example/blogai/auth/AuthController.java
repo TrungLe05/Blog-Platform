@@ -10,12 +10,14 @@ import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.common.response.ApiResponse;
 import com.example.blogai.security.oauth2.OAuthExchangeStore;
+import com.example.blogai.security.ratelimit.AuthRateLimiter;
 import com.example.blogai.user.UserService;
 import com.example.blogai.user.dto.ChangePasswordRequest;
 import com.example.blogai.user.dto.UpdateProfileRequest;
 import com.example.blogai.user.dto.UserResponse;
 import com.example.blogai.user.entity.User;
 
+import io.micrometer.core.instrument.Metrics;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -41,6 +43,10 @@ public class AuthController {
     OAuthExchangeStore oAuthExchangeStore;
 
     RefreshTokenCookie refreshTokenCookie;
+
+    EmailVerificationService emailVerificationService;
+
+    AuthRateLimiter rateLimiter;
 
     @NonFinal
     String emailClaim = "email";
@@ -69,16 +75,47 @@ public class AuthController {
                 .build();
     }
     @PostMapping("/register")
-    public ApiResponse<UserResponse> register(@RequestBody @Valid RegisterRequest request){
+    public ApiResponse<UserResponse> register(@RequestBody @Valid RegisterRequest request, HttpServletRequest http){
+        rateLimiter.checkRegister(http.getRemoteAddr());
         return ApiResponse.<UserResponse>builder()
                 .result(authService.register(request))
                 .build();
     }
 
+    /** Opens the link from the confirmation email (audit 28/11 S-3). */
+    @PostMapping("/verify-email")
+    public ApiResponse<Void> verifyEmail(@RequestBody Map<String, String> body) {
+        emailVerificationService.verify(body.get("token"));
+        return ApiResponse.<Void>builder().message("email verified").build();
+    }
+
+    /** Always answers 200, whether or not the email is registered; rate limited. */
+    @PostMapping("/resend-verification")
+    public ApiResponse<Void> resendVerification(@RequestBody Map<String, String> body, HttpServletRequest http) {
+        String email = body.get("email");
+        rateLimiter.checkResendVerification(http.getRemoteAddr(), email);
+        emailVerificationService.resend(email);
+        return ApiResponse.<Void>builder().message("if the account needs it, a new link is on its way").build();
+    }
+
     @PostMapping("/login")
-    public ApiResponse<AuthResponse> login(@RequestBody @Valid LoginRequest request, HttpServletResponse response){
+    public ApiResponse<AuthResponse> login(@RequestBody @Valid LoginRequest request,
+                                           HttpServletRequest http, HttpServletResponse response){
+        rateLimiter.checkLogin(http.getRemoteAddr(), request.getEmail());
+        AuthResponse auth;
+        try {
+            auth = authService.login(request);
+        } catch (AppException e) {
+            // codequill_auth_logins_total{outcome="INVALID_CREDENTIALS"|…} (admin-roadmap §4.2)
+            Metrics.counter("codequill.auth.logins",
+                    "provider", "LOCAL", "outcome", e.getErrorCode().name()).increment();
+            throw e;
+        }
+        Metrics.counter("codequill.auth.logins",
+                "provider", "LOCAL", "outcome", auth.isRequire2FA() ? "OTP_REQUIRED" : "OK").increment();
+        rateLimiter.loginSucceeded(request.getEmail());
         return ApiResponse.<AuthResponse>builder()
-                .result(moveRefreshTokenToCookie(authService.login(request), response))
+                .result(moveRefreshTokenToCookie(auth, response))
                 .build();
     }
     @PostMapping("/login/verify-otp")

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   applyTheme,
   getSavedTheme,
-  THEME_STORAGE_KEY,
+  saveTheme,
   type Theme,
 } from "@/shared/lib/theme";
 
@@ -22,7 +22,7 @@ export function useTheme() {
   }, [theme]);
 
   const changeTheme = (next: Theme) => {
-    localStorage.setItem(THEME_STORAGE_KEY, next);
+    saveTheme(next);
     setTheme(next);
     applyTheme(next);
   };

@@ -1,17 +1,28 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { authApi } from "@/features/auth/api/authApi";
 import useAuthStore from "@/features/auth/stores/authStore";
 import { userApi } from "@/features/user/api/userApi";
 import { AuthShell, Divider, OAuthButtons } from "@/features/auth/components/AuthShell";
+import { ResendVerificationButton } from "@/features/auth/components/ResendVerificationButton";
+import { apiErrorCode, apiErrorStatus, tooManyRequestsMessage } from "@/shared/api/apiError";
+
+/** ErrorCode.EMAIL_NOT_VERIFIED on the backend */
+const EMAIL_NOT_VERIFIED = 2013;
+/** ErrorCode.ACCOUNT_SUSPENDED (docs/admin-roadmap.md §1.1) */
+const ACCOUNT_SUSPENDED = 2005;
+const SUSPENDED_MESSAGE = "This account is suspended. If you think this is a mistake, contact the Codequill team.";
 
 function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  // Google/GitHub sign-in of a suspended account comes back as /login?error=suspended
+  const [error, setError] = useState<string | null>(params.get("error") === "suspended" ? SUSPENDED_MESSAGE : null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const setAuth = useAuthStore((state) => state.setAuth);
@@ -19,6 +30,7 @@ function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNeedsVerification(false);
     setSubmitting(true);
     try {
       const res = await authApi.login({ email, password });
@@ -35,9 +47,18 @@ function LoginPage() {
 
       toast.success("Signed in");
       navigate("/dashboard", { replace: true });
-    } catch {
-      // The API answers INVALID_CREDENTIALS for every failure on purpose.
-      setError("Email or password is incorrect.");
+    } catch (err) {
+      if (apiErrorStatus(err) === 429) {
+        setError(tooManyRequestsMessage(err));
+      } else if (apiErrorCode(err) === ACCOUNT_SUSPENDED) {
+        setError(SUSPENDED_MESSAGE);
+      } else if (apiErrorCode(err) === EMAIL_NOT_VERIFIED) {
+        setNeedsVerification(true);
+        setError("Confirm your email first: open the link we sent when you signed up.");
+      } else {
+        // The API answers INVALID_CREDENTIALS for every wrong email or password on purpose.
+        setError("Email or password is incorrect.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +124,10 @@ function LoginPage() {
         {error && (
           <div role="alert" className="flex items-start gap-2.5 rounded-lg bg-danger-soft px-3.5 py-3 text-[13px] text-danger">
             <AlertCircle size={16} className="mt-px shrink-0" />
-            {error}
+            <span className="flex flex-col items-start gap-2">
+              {error}
+              {needsVerification && <ResendVerificationButton email={email} className="btn btn-outline btn-sm" />}
+            </span>
           </div>
         )}
 

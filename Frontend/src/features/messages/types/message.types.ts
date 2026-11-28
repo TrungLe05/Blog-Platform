@@ -1,4 +1,4 @@
-import { User } from "@/features/user/types/user.types";
+import { PublicUser } from "@/features/user/types/user.types";
 
 export interface MessageResponse {
   id: string;
@@ -25,7 +25,7 @@ export type PendingFile = {
 
 export interface ConversationResponse {
   id: string;
-  otherUser: User;
+  otherUser: PublicUser;
   createdAt: string;
   lastMessage: string | null;
   lastMessageAt: string | null; // ← string | null, không phải Instant

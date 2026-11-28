@@ -55,6 +55,9 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             }
             User user = userRepository.findById(UUID.fromString(claims.getSubject()))
                     .orElseThrow(() -> new MessageDeliveryException("Unknown user"));
+            if (!com.example.blogai.user.AccountAccess.allowsToken(user, claims)) {
+                throw new MessageDeliveryException("Account suspended or session ended");
+            }
             return new UsernamePasswordAuthenticationToken(
                     user, null, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
         } catch (MessageDeliveryException e) {

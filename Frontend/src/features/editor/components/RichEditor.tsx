@@ -323,7 +323,11 @@ export function RichEditor({ content, onChange }: RichEditorProps) {
   // Sync content khi load blog để edit
   useEffect(() => {
     if (editor && content !== editor.getHTML()) {
-      editor.commands.setContent(content);
+      // Keep the caret: after a save only image srcs change (base64 → uploaded URL), so positions hold.
+      const { from, to } = editor.state.selection;
+      editor.commands.setContent(content, { emitUpdate: false });
+      const max = editor.state.doc.content.size;
+      if (editor.isFocused) editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
     }
   }, [content]);
 

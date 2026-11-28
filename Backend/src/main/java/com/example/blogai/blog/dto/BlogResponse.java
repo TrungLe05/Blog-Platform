@@ -1,6 +1,6 @@
 package com.example.blogai.blog.dto;
 
-import com.example.blogai.user.dto.UserResponse;
+import com.example.blogai.user.dto.PublicUserResponse;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
@@ -19,11 +19,13 @@ public class BlogResponse {
     String content;
     String summary;
     String coverImageUrl;
-    UserResponse author;
+    PublicUserResponse author;
     String blogStatus;
     Integer viewCount;
     List<String> tags;
     String createdAt;
     long likeCount;
     boolean likedByCurrentUser;
+    /** Author-only: NONE, PENDING, FLAGGED, HIDDEN or CLEARED (admin-roadmap §3.5); null for readers. */
+    String moderationState;
 }

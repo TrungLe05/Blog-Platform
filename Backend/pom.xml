@@ -44,6 +44,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- /actuator/prometheus for Prometheus / Grafana Alloy (docs/admin-roadmap.md §4.2) -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
 
         <!-- ── SECURITY ──────────────────────────────── -->
         <dependency>
@@ -115,6 +120,12 @@
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
+            <version>2.59.1</version>
+        </dependency>
+        <!-- ── EMAIL (Amazon SES, sign-up confirmation) ── -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>sesv2</artifactId>
             <version>2.59.1</version>
         </dependency>
         <!-- ── SWAGGER / API DOCS ────────────────────── -->
@@ -262,6 +273,10 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <argLine>-Duser.timezone=UTC</argLine>
+                    <systemPropertyVariables>
+                        <!-- no background calls to OpenRouter from tests; ModerationFlowTest turns it back on with a mocked model -->
+                        <app.moderation.enabled>false</app.moderation.enabled>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>

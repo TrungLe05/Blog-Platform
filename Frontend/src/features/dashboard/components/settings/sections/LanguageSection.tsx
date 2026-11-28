@@ -1,33 +1,28 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { Select } from "@/shared/components/ui/select";
 
 type Language = "en" | "vi";
 
-const LANGUAGES: { code: Language; label: string }[] = [
-  { code: "en", label: "English" },
-  { code: "vi", label: "Tiếng Việt" },
+const LANGUAGES: { value: Language; label: string }[] = [
+  { value: "en", label: "English" },
+  { value: "vi", label: "Tiếng Việt" },
 ];
 
 export default function LanguageSection() {
   const [selected, setSelected] = useState<Language>("en");
   return (
-    <label className="field max-w-[520px]">
-      Language
-      <select
-        className="input"
+    <div className="field max-w-[520px]">
+      <span>Language</span>
+      <Select
+        aria-label="Language"
         value={selected}
-        onChange={(e) => {
-          const code = e.target.value as Language;
+        options={LANGUAGES}
+        onValueChange={(code) => {
           setSelected(code);
-          toast.success(`Language set to ${LANGUAGES.find((l) => l.code === code)?.label}`);
+          toast.success(`Language set to ${LANGUAGES.find((l) => l.value === code)?.label}`);
         }}
-      >
-        {LANGUAGES.map((lang) => (
-          <option key={lang.code} value={lang.code}>
-            {lang.label}
-          </option>
-        ))}
-      </select>
-    </label>
+      />
+    </div>
   );
 }

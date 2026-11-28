@@ -1,8 +1,12 @@
 import { useParams, Link } from "react-router-dom";
-import { Share2, Heart, Eye } from "lucide-react";
+import { Share2, Heart, Eye, Flag } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useBlogDetail } from "@/features/blog/hooks/useBlogDetail";
 import AuthorCard from "@/features/blog/components/AuthorCard";
+import { ReportStoryDialog } from "@/features/blog/components/ReportStoryDialog";
+import { ModerationNotice } from "@/features/blog/components/ModerationNotice";
+import useAuthStore from "@/features/auth/stores/authStore";
 import BlogCard from "@/features/blog/components/BlogCard";
 import TagPill from "@/features/blog/components/TagPill";
 import Avatar from "@/shared/components/common/Avatar";
@@ -37,6 +41,8 @@ export default function BlogDetailPage() {
   } = useBlogDetail(blogId);
 
   const liked = !!blogDetail?.likedByCurrentUser;
+  const signedIn = useAuthStore((s) => !!s.accessToken && !!s.user);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const handleShare = async () => {
     try {
@@ -78,6 +84,7 @@ export default function BlogDetailPage() {
           </div>
         ) : (
           <>
+            {isAuthor && <ModerationNotice blogId={blogDetail.blogId} state={blogDetail.moderationState} />}
             <header className="flex flex-col gap-3.5">
               <h1 className="font-serif text-[clamp(30px,5vw,42px)] font-bold leading-[1.18] tracking-tight">
                 {blogDetail.title}
@@ -130,6 +137,11 @@ export default function BlogDetailPage() {
               <button type="button" onClick={handleShare} aria-label="Copy link" className="icon-btn">
                 <Share2 size={19} strokeWidth={1.6} />
               </button>
+              {signedIn && !isAuthor && (
+                <button type="button" onClick={() => setReportOpen(true)} aria-label="Report this story" title="Report this story" className="icon-btn">
+                  <Flag size={18} strokeWidth={1.6} />
+                </button>
+              )}
             </div>
 
             {blogDetail.coverImageUrl && (
@@ -147,6 +159,10 @@ export default function BlogDetailPage() {
             )}
 
             <div className="flex items-center gap-2 border-b border-border pb-4">{likeButton}</div>
+
+            {signedIn && !isAuthor && (
+              <ReportStoryDialog blogId={blogDetail.blogId} open={reportOpen} onOpenChange={setReportOpen} />
+            )}
 
             {!isAuthor && (
               <AuthorCard

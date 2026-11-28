@@ -108,7 +108,7 @@ public class ConversationService {
 
         return ConversationResponse.builder()
                 .id(conv.getId().toString())
-                .otherUser(userMapper.toResponse(other))
+                .otherUser(userMapper.toPublicResponse(other))
                 .createdAt(conv.getCreatedAt())
                 .lastMessage(lastMsg != null ? lastMsg.getContent() : null)
                 .lastMessageAt(lastMsg != null ? lastMsg.getCreatedAt() : null)

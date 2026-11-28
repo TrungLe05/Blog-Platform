@@ -26,6 +26,9 @@
   --brand-foreground: #ffffff;
   --danger: #c4321c;
   --danger-soft: #fcefec;
+  /* warned accounts, flagged stories (admin area) */
+  --warning: #9a6200;
+  --warning-soft: #fdf3e1;
   --reading: #242424;
   --logo-tile: #191919;
 
@@ -74,6 +77,8 @@
   --brand-foreground: #0b1a12;
   --danger: #f0735e;
   --danger-soft: #2c1814;
+  --warning: #e8b14f;
+  --warning-soft: #2b2313;
   --reading: #dcdcdc;
   --logo-tile: #2a2a2a;
 }
@@ -97,6 +102,8 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-reading: var(--reading);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -282,6 +289,20 @@
   }
   .input[aria-invalid="true"] {
     border-color: var(--danger);
+  }
+  /* Chrome paints autofilled fields light blue with black text; keep the theme's colours (audit 28/11 U-2) */
+  .input:-webkit-autofill,
+  .input:-webkit-autofill:hover {
+    -webkit-box-shadow: 0 0 0 1000px var(--background) inset;
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    transition: background-color 9999s ease-out 0s;
+  }
+  .input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--background) inset, 0 0 0 3px var(--brand-soft);
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    transition: background-color 9999s ease-out 0s;
   }
   .field-error {
     font-size: 0.75rem;

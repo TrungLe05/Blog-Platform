@@ -1,6 +1,7 @@
 package com.example.blogai.security.jwt;
 
 import com.example.blogai.common.exception.AppException;
+import com.example.blogai.user.AccountAccess;
 import com.example.blogai.user.UserRepository;
 
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -58,7 +59,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             // Lấy user từ DB và đặt vào SecurityContext
             UUID userId = UUID.fromString(claims.getSubject());
-            userRepository.findById(userId).ifPresent(user -> {
+            // suspended accounts and tokens older than the account's cut-off get no session (admin-roadmap §1.1)
+            userRepository.findById(userId).filter(user -> AccountAccess.allowsToken(user, claims)).ifPresent(user -> {
                 UsernamePasswordAuthenticationToken auth =
                         new UsernamePasswordAuthenticationToken(
                                 user,

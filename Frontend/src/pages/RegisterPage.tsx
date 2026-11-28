@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Check, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Check, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { authApi } from "@/features/auth/api/authApi";
 import { extractApiError } from "@/shared/api/apiError";
 import { AuthShell, Divider, OAuthButtons } from "@/features/auth/components/AuthShell";
+import { ResendVerificationButton } from "@/features/auth/components/ResendVerificationButton";
 
 type Field = "name" | "email" | "password" | "confirm";
 
@@ -32,7 +33,8 @@ function RegisterPage() {
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const navigate = useNavigate();
+  // set once the account exists: the email must be confirmed before signing in (S-3)
+  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
   const errors = validate(form);
   const showError = (k: Field) => (submitted || touched[k]) && errors[k];
@@ -46,8 +48,7 @@ function RegisterPage() {
     setSubmitting(true);
     try {
       await authApi.register({ fullName: form.name, email: form.email, passwordHash: form.password });
-      toast.success("Account created. Sign in to start writing.");
-      navigate("/login");
+      setRegisteredEmail(form.email.trim());
     } catch (err) {
       toast.error(extractApiError(err));
     } finally {
@@ -70,23 +71,46 @@ function RegisterPage() {
       </span>
     ) : null;
 
+  const aside = (
+        <ol className="flex flex-col gap-6">
+      {FEATURES.map((f, i) => (
+        <li key={f.title} className="flex gap-3.5">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-[13px] font-semibold text-background">
+            {i + 1}
+          </span>
+          <span className="flex flex-col gap-1">
+            <span className="text-base font-semibold">{f.title}</span>
+            <span className="text-sm leading-relaxed text-muted-foreground">{f.body}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+
+  if (registeredEmail) {
+    return (
+      <AuthShell aside={aside}>
+        <div className="flex w-full max-w-[400px] flex-col items-start gap-4" role="status">
+          <MailCheck size={32} className="text-brand" />
+          <h1 className="text-[28px] font-bold tracking-tight">Check your inbox</h1>
+          <p className="text-[15px] leading-relaxed text-muted-foreground">
+            We sent a confirmation link to <span className="font-medium text-foreground">{registeredEmail}</span>.
+            Open it to finish creating your account; it expires in 24 hours.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <ResendVerificationButton email={registeredEmail} />
+            <Link to="/login" className="btn btn-ghost">
+              Back to sign in
+            </Link>
+          </div>
+        </div>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
-      aside={
-        <ol className="flex flex-col gap-6">
-          {FEATURES.map((f, i) => (
-            <li key={f.title} className="flex gap-3.5">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-[13px] font-semibold text-background">
-                {i + 1}
-              </span>
-              <span className="flex flex-col gap-1">
-                <span className="text-base font-semibold">{f.title}</span>
-                <span className="text-sm leading-relaxed text-muted-foreground">{f.body}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      }
+      aside={aside}
     >
       <form onSubmit={handleSubmit} className="flex w-full max-w-[400px] flex-col gap-[18px]" noValidate>
         <div className="mb-2 flex flex-col gap-1.5">

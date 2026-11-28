@@ -51,6 +51,12 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
         User user = userRepository.findByEmail(email).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
+        // suspended accounts get no tokens through Google/GitHub either (admin-roadmap §1.1)
+        if (user.isSuspendedAt(java.time.Instant.now())) {
+            response.sendRedirect(frontendUrl + "/login?error=suspended");
+            return;
+        }
+
         // Không redirect JWT thật qua URL — chỉ tạo 1 mã tạm, dùng một lần, sống 30s.
         // Frontend gọi POST /api/v1/auth/oauth2/exchange để đổi mã lấy token qua body.
         // User đã bật 2FA chỉ nhận temp token và phải nhập OTP như login thường (audit H-7).

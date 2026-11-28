@@ -1,0 +1,101 @@
+{
+  "title": "Codequill",
+  "uid": "codequill",
+  "description": "Backend metrics from /actuator/prometheus (docs/admin-roadmap.md §4.2). Import into Grafana and pick the Prometheus data source.",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": { "from": "now-24h", "to": "now" },
+  "refresh": "1m",
+  "tags": ["codequill"],
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Requests per second by status",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "legendFormat": "{{status}}",
+        "expr": "sum by (status) (rate(http_server_requests_seconds_count{application=\"codequill\"}[5m]))" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Latency p95 (s) by endpoint",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{ "refId": "A", "legendFormat": "{{method}} {{uri}}",
+        "expr": "histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{application=\"codequill\"}[5m])))" }]
+    },
+    {
+      "id": 3, "type": "stat", "title": "5xx share (5 min)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "thresholds": { "mode": "absolute",
+        "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 0.01 }, { "color": "red", "value": 0.05 }] } } },
+      "targets": [{ "refId": "A",
+        "expr": "sum(rate(http_server_requests_seconds_count{application=\"codequill\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"codequill\"}[5m])), 1e-9)" }]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Open WebSocket sessions",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "sum(codequill_ws_sessions{application=\"codequill\"})" }]
+    },
+    {
+      "id": 5, "type": "stat", "title": "DB connections in use",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "sum(hikaricp_connections_active{application=\"codequill\"})" }]
+    },
+    {
+      "id": 6, "type": "stat", "title": "Heap used",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "fieldConfig": { "defaults": { "unit": "bytes" } },
+      "targets": [{ "refId": "A", "expr": "sum(jvm_memory_used_bytes{application=\"codequill\",area=\"heap\"})" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "AI calls per minute by feature and outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "legendFormat": "{{feature}} {{outcome}}",
+        "expr": "sum by (feature, outcome) (rate(codequill_ai_requests_seconds_count{application=\"codequill\"}[5m])) * 60" }]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "AI latency p95 (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{ "refId": "A", "legendFormat": "{{feature}}",
+        "expr": "histogram_quantile(0.95, sum by (le, feature) (rate(codequill_ai_requests_seconds_bucket{application=\"codequill\"}[15m])))" }]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Moderation verdicts (per hour)",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "legendFormat": "{{verdict}}",
+        "expr": "sum by (verdict) (increase(codequill_moderation_verdicts_total{application=\"codequill\"}[1h]))" }]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Logins (per hour)",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "legendFormat": "{{outcome}}",
+        "expr": "sum by (outcome) (increase(codequill_auth_logins_total{application=\"codequill\"}[1h]))" }]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Rate-limited requests (429, per hour)",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "legendFormat": "{{scope}}",
+        "expr": "sum by (scope) (increase(codequill_rate_limited_total{application=\"codequill\"}[1h]))" }]
+    }
+  ]
+}

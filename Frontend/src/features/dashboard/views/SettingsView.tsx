@@ -20,7 +20,7 @@ const SECTIONS: { id: string; title: string; description: string; body: React.Re
   {
     id: "settings-appearance",
     title: "Appearance",
-    description: "Theme for this device.",
+    description: "Theme for your account on this device.",
     body: <AppearanceSection />,
   },
   {

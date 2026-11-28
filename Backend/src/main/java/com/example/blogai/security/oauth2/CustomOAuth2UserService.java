@@ -85,10 +85,17 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         user.setProvider(AuthProvider.valueOf(registrationId.toUpperCase()));
         user.setProviderId(userInfo.getId());
         user.setRole(UserRole.USER);
+        user.setEmailVerified(true); // the provider has verified the address
         return userRepository.save(user);
     }
 
     private User updateExistingUser(User user, Oauth2UserInfo userInfo) {
+        if (!user.isEmailVerified()) {
+            // A local sign-up nobody confirmed, and now the real owner of the address signs in
+            // through the provider: the password was set by whoever registered, so drop it (S-3).
+            user.setPasswordHash(null);
+            user.setEmailVerified(true);
+        }
         user.setFullName(userInfo.getName());
         if (!user.isAvatarCustomized()) {
             user.setAvatarUrl(userInfo.getAvatarUrl());

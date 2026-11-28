@@ -19,6 +19,8 @@ public enum ErrorCode {
     TOO_MANY_REQUESTS(1006, "Too many requests, please try again later", HttpStatus.TOO_MANY_REQUESTS),
     NOT_BLANK(1007, "This field isn't blank", HttpStatus.BAD_REQUEST),
     CODE_EXPIRED(1008, "Code expired or invalid", HttpStatus.BAD_REQUEST),
+    // admin area (docs/admin-roadmap.md §1.2)
+    ADMIN_2FA_REQUIRED(1009, "Turn on two-factor authentication to use the admin area", HttpStatus.FORBIDDEN),
     // ===== VALIDATION =====
     VALIDATION_ERROR(1010, "Validation failed", HttpStatus.BAD_REQUEST),
     INVALID_OTP(1011, "invalid otp", HttpStatus.BAD_REQUEST),
@@ -30,11 +32,20 @@ public enum ErrorCode {
     USER_ALREADY_EXISTED(2002, "User already exists", HttpStatus.CONFLICT),
     USER_INACTIVE(2003, "User account is inactive", HttpStatus.FORBIDDEN),
     USER_BANNED(2004, "User account has been banned", HttpStatus.FORBIDDEN),
+    ACCOUNT_SUSPENDED(2005, "Your account is suspended", HttpStatus.FORBIDDEN),
+    REASON_REQUIRED(2007, "Give a reason", HttpStatus.BAD_REQUEST),
+    REASON_TOO_LONG(2008, "The reason must be at most 500 characters", HttpStatus.BAD_REQUEST),
+    ADMIN_TARGET_FORBIDDEN(2006, "Admins cannot change their own account or another admin's", HttpStatus.FORBIDDEN),
 
     // ===== EMAIL =====
     EMAIL_ALREADY_EXISTED(2010, "Email already exists", HttpStatus.CONFLICT),
     EMAIL_INVALID_FORMAT(2011, "Email is not in the correct format", HttpStatus.BAD_REQUEST),
     EMAIL_REQUIRED(2012, "Email is required", HttpStatus.BAD_REQUEST),
+    // 403, not 401: the frontend treats 401 as an expired session (audit 28/11 S-3)
+    EMAIL_NOT_VERIFIED(2013, "Please confirm your email before signing in", HttpStatus.FORBIDDEN),
+    FULL_NAME_REQUIRED(2015, "Full name is required", HttpStatus.BAD_REQUEST),
+    FULL_NAME_TOO_LONG(2016, "Full name must be at most 50 characters", HttpStatus.BAD_REQUEST),
+    VERIFICATION_TOKEN_INVALID(2014, "This confirmation link is invalid or has expired", HttpStatus.BAD_REQUEST),
 
     // ===== PASSWORD =====
     PASSWORD_REQUIRED(2020, "Password is required", HttpStatus.BAD_REQUEST),
@@ -84,7 +95,21 @@ public enum ErrorCode {
     CHAT_NOT_ALLOWED(9005, "you hasn't been followed this user so can't message with them", HttpStatus.BAD_REQUEST),
 
     CONVERSATION_NOT_FOUND(10001, "Conversation not found", HttpStatus.NOT_FOUND),
-    MESSAGE_SEND_FAILED(10002, "Failed to send message", HttpStatus.INTERNAL_SERVER_ERROR);
+    MESSAGE_SEND_FAILED(10002, "Failed to send message", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    // ===== AI PROMPTS (docs/admin-roadmap.md §2) =====
+    PROMPT_NOT_FOUND(11001, "Unknown prompt", HttpStatus.NOT_FOUND),
+    PROMPT_INVALID(11002, "The prompt must be 1 to 4000 characters", HttpStatus.BAD_REQUEST),
+    PROMPT_VERSION_CONFLICT(11003, "Someone else saved this prompt first; reload it and try again", HttpStatus.CONFLICT),
+    AI_REPLY_INVALID(11004, "The AI reply could not be read", HttpStatus.BAD_GATEWAY),
+
+    // ===== MODERATION (docs/admin-roadmap.md §3) =====
+    REPORT_NOT_FOUND(12001, "Report not found", HttpStatus.NOT_FOUND),
+    REPORT_ALREADY_SUBMITTED(12002, "You already reported this story", HttpStatus.CONFLICT),
+    CANNOT_REPORT_OWN_BLOG(12003, "You cannot report your own story", HttpStatus.BAD_REQUEST),
+    BLOG_NOT_HIDDEN(12004, "Only a hidden story can be appealed", HttpStatus.BAD_REQUEST),
+    APPEAL_ALREADY_OPEN(12005, "Your appeal is already waiting for review", HttpStatus.CONFLICT),
+    REPORT_ALREADY_RESOLVED(12006, "This report was already resolved", HttpStatus.CONFLICT);
     private final int code;
     private final String message;
     private final HttpStatus httpStatus;

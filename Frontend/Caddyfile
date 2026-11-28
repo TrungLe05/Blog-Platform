@@ -5,6 +5,13 @@
 
 	# Spring Boot: REST, OAuth2 login/callbacks, SockJS + WebSocket (/api/v1/ws)
 	handle /api/* {
+		# Actuator: only health is public; metrics are scraped inside the Docker network (admin-roadmap §4.2).
+		# respond runs before reverse_proxy (Caddy's directive order).
+		@actuator {
+			path /api/v1/actuator/*
+			not path /api/v1/actuator/health
+		}
+		respond @actuator 404
 		reverse_proxy backend:8080
 	}
 
@@ -22,8 +29,17 @@
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		# no framing of the site anywhere (clickjacking, audit 28/11 M-2)
+		X-Frame-Options "DENY"
 		-Server
 	}
+
+	# CSP for the SPA (audit 28/11 M-2). Report-only first: browsers log violations in the console
+	# without blocking anything. After a few days with no violations, rename the header to
+	# Content-Security-Policy to enforce it. Images allow any https source because stories may
+	# embed images from other sites; the theme script is the file /theme-init.js, so no inline script.
+	header @spa Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' https:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	@spa not path /api/*
 
 	log {
 		output stdout

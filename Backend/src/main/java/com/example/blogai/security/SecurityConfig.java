@@ -47,11 +47,28 @@ public class SecurityConfig {
     private String[] PUBLIC_ENDPOINTS = {
             "/auth/login", "/auth/login/verify-otp", "/auth/register", "/auth/introspect",
             "/auth/refresh-token", "/auth/logout", "/auth/oauth2/exchange",
-            "/users/register", "/v3/api-docs", "/swagger-ui/**",
-            "/swagger-ui.html", "/v3/api-docs/**", "/blogs/4-viewest", "/ws/**",
+            "/auth/verify-email", "/auth/resend-verification",
+            "/blogs/4-viewest", "/ws/**",
             // liveness for the container healthcheck and the CD smoke test (status only, no details)
-            "/actuator/health"
+            "/actuator/health",
+            // scraped by Prometheus/Alloy inside the Docker network; Caddy blocks it from the internet
+            "/actuator/prometheus"
     };
+
+    /** Only public while springdoc is on; prod turns it off (audit 28/11 M-1). */
+    private static final String[] API_DOC_ENDPOINTS = {
+            "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
+    };
+
+    @Value("${springdoc.api-docs.enabled:true}")
+    @NonFinal
+    boolean apiDocsEnabled;
+
+    private String[] publicEndpoints() {
+        if (!apiDocsEnabled) return PUBLIC_ENDPOINTS;
+        return java.util.stream.Stream.concat(java.util.Arrays.stream(PUBLIC_ENDPOINTS), java.util.Arrays.stream(API_DOC_ENDPOINTS))
+                .toArray(String[]::new);
+    }
 
     CustomOAuth2UserService customOAuth2UserService;
     OAuth2AuthenticationSuccessHandler successHandler;
@@ -63,7 +80,9 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
                 .authorizeHttpRequests((request) ->
-                        request.requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        request.requestMatchers(publicEndpoints()).permitAll()
+                                // admin area: role here, @PreAuthorize on each controller, 2FA in AdminAccessInterceptor
+                                .requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
                                 .anyRequest().authenticated()
                 )
                 .cors(cors -> cors.configurationSource(corsConfig.corsConfigurationSource()))
