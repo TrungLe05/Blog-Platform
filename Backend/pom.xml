@@ -117,6 +117,12 @@
             <artifactId>s3</artifactId>
             <version>2.59.1</version>
         </dependency>
+        <!-- ── EMAIL (Amazon SES, sign-up confirmation) ── -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>sesv2</artifactId>
+            <version>2.59.1</version>
+        </dependency>
         <!-- ── SWAGGER / API DOCS ────────────────────── -->
         <dependency>
             <groupId>org.springdoc</groupId>

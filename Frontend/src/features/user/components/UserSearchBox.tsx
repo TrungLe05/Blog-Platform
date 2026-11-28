@@ -1,5 +1,5 @@
 import { useUserSearch } from "@/features/user/hooks/useUserSearch";
-import { User } from "@/features/user/types/user.types";
+import { PublicUser } from "@/features/user/types/user.types";
 import { Loader2, Search, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +10,7 @@ interface Props {
   onClose?: () => void;
 }
 
-function UserRow({ user, onClick }: { user: User; onClick: () => void }) {
+function UserRow({ user, onClick }: { user: PublicUser; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -22,9 +22,6 @@ function UserRow({ user, onClick }: { user: User; onClick: () => void }) {
       <div className="flex-1 min-w-0">
         <p className="truncate text-sm font-medium leading-tight">
           {user.fullName}
-        </p>
-        <p className="mt-0.5 truncate text-xs leading-tight text-muted-foreground">
-          {user.email}
         </p>
       </div>
       {user.following && (

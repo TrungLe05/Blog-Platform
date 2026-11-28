@@ -29,6 +29,7 @@ import {
   sameDraft,
   writeLocalDraft,
 } from "@/features/dashboard/utils/localDraft";
+import { replaceImageSrcs, uploadedImageMap } from "@/features/dashboard/utils/uploadedImages";
 import RichContent from "@/shared/components/common/RichContent";
 
 const emptyState = { title: "", summary: "", content: "", coverImageUrl: "" };
@@ -95,6 +96,17 @@ export function WriteView() {
 
   const storyKey = localDraftKey(userId, editingBlogId ?? editId);
   const fields: TextFields = { title, summary, content, tags };
+
+  /**
+   * After a save, swap the pasted (base64) images for the URLs the server stored them at, in the
+   * editor and in what we remember as saved, so later saves do not upload them again (M-3).
+   */
+  const adoptUploadedImages = (sent: TextFields, savedHtml: string | null | undefined): TextFields => {
+    const map = uploadedImageMap(sent.content, savedHtml);
+    if (map.size === 0) return sent;
+    setContent((cur) => replaceImageSrcs(cur, map));
+    return { ...sent, content: replaceImageSrcs(sent.content, map) };
+  };
 
   const applyFields = (f: TextFields) => {
     setTitle(f.title);
@@ -197,17 +209,19 @@ export function WriteView() {
       if (!editingBlogId) return;
       const sentCover = coverImageFile;
       const sent = fields;
-      await blogApi.updateDraft(editingBlogId, {
+      const { data } = await blogApi.updateDraft(editingBlogId, {
         title,
         summary,
         content,
         tags,
         coverImage: sentCover,
       });
-      serverFields.current = sent;
+      const saved = adoptUploadedImages(sent, data.result?.content);
+      serverFields.current = saved;
       // The cover is uploaded once; later saves keep the stored one.
       if (sentCover) setCoverImageFile((f) => (f === sentCover ? null : f));
       clearLocalDraft(localDraftKey(userId, editingBlogId));
+      return snapshotOf(saved, null);
     },
   });
 
@@ -276,15 +290,16 @@ export function WriteView() {
     setIsDraftSaving(true);
     try {
       if (editingBlogId) {
-        await blogApi.updateDraft(editingBlogId, {
+        const { data } = await blogApi.updateDraft(editingBlogId, {
           title,
           summary,
           content,
           tags,
           coverImage: coverImageFile,
         });
-        autosave.markSaved(snapshotOf(fields, null));
-        serverFields.current = fields;
+        const saved = adoptUploadedImages(fields, data.result?.content);
+        autosave.markSaved(snapshotOf(saved, null));
+        serverFields.current = saved;
         clearLocalDraft(storyKey);
         setLocalSavedAt(null);
         setCoverImageFile(null);
@@ -298,14 +313,15 @@ export function WriteView() {
           coverImage: coverImageFile,
         });
         const id = data.result.blogId;
+        const saved = adoptUploadedImages(fields, data.result.content);
         // Keep writing: the story now has an id, so later changes autosave to it.
         clearLocalDraft(localDraftKey(userId, null));
         setEditingBlogId(id);
         setEditingStatus("DRAFT");
         setCoverImageFile(null);
         setLocalSavedAt(null);
-        serverFields.current = fields;
-        autosave.markSaved(snapshotOf(fields, null));
+        serverFields.current = saved;
+        autosave.markSaved(snapshotOf(saved, null));
         const next = new URLSearchParams(searchParams);
         next.set("editId", id);
         setSearchParams(next, { replace: true });

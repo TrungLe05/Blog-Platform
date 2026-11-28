@@ -19,14 +19,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByProviderIdAndProvider(String providerId, com.example.blogai.user.entity.AuthProvider provider);
 
     /**
-     * Tìm kiếm user theo fullName hoặc email (case-insensitive, partial match).
+     * Tìm kiếm user theo fullName (case-insensitive, partial match). Không tìm theo email,
+     * vì như vậy dò được email của người khác (audit 28/11 S-1).
      * Loại trừ chính user đang tìm kiếm khỏi kết quả.
      */
     @Query("""
             SELECT u FROM User u
             WHERE u.id != :excludeId
-              AND (LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
             ORDER BY u.fullName ASC
             """)
     Page<User> searchByKeyword(

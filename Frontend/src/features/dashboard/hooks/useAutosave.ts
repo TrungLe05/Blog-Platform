@@ -6,6 +6,8 @@ export type AutosaveState = "idle" | "pending" | "saving" | "saved" | "error";
  * Debounced save of `value` (a serialised snapshot). Calls `save` `delay` ms after the last
  * change, never twice at once, and skips values already saved. `markSaved` sets the baseline,
  * e.g. right after a story is loaded from the server, so loading alone does not trigger a save.
+ * `save` may return the snapshot that is now on the server when saving changed the value itself
+ * (pasted images replaced by their uploaded URLs), so that change does not trigger another save.
  */
 export function useAutosave({
   value,
@@ -15,7 +17,7 @@ export function useAutosave({
 }: {
   value: string;
   enabled: boolean;
-  save: () => Promise<void>;
+  save: () => Promise<string | void>;
   delay?: number;
 }) {
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -45,14 +47,15 @@ export function useAutosave({
     inFlight.current = true;
     setStatus("saving");
     try {
-      await saveRef.current();
-      lastSaved.current = snapshot;
-      setSavedValue(snapshot);
+      const savedAs = await saveRef.current();
+      const done = typeof savedAs === "string" ? savedAs : snapshot;
+      lastSaved.current = done;
+      setSavedValue(done);
       setSavedAt(new Date());
       setStatus("saved");
       inFlight.current = false;
       // Edits made while this save was in flight: their own timer found us busy, so save them now.
-      if (valueRef.current !== snapshot) setTimeout(() => void runRef.current(), 500);
+      if (valueRef.current !== snapshot && valueRef.current !== done) setTimeout(() => void runRef.current(), 500);
     } catch {
       inFlight.current = false;
       setStatus("error");

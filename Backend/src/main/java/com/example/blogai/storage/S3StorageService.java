@@ -150,6 +150,27 @@ public class S3StorageService {
         deletePrefix("blogs/" + blogId + "/");
     }
 
+    /**
+     * Deletes the content images of a blog ({@code blogs/{blogId}/images/}) that {@code html}
+     * no longer references, e.g. an image the writer removed or one uploaded by an earlier save
+     * (audit 28/11 M-3). The cover lives in {@code cover/} and is not touched.
+     */
+    public void deleteUnreferencedBlogImages(String blogId, String html) {
+        String prefix = "blogs/" + blogId + "/images/";
+        String content = html == null ? "" : html;
+        try {
+            List<ObjectIdentifier> ids = new ArrayList<>();
+            for (S3Object object : s3.listObjectsV2Paginator(b -> b.bucket(bucket).prefix(prefix)).contents()) {
+                if (content.contains(urlOf(object.key()))) continue;
+                ids.add(ObjectIdentifier.builder().key(object.key()).build());
+                if (ids.size() == 1000) flushDelete(ids);
+            }
+            if (!ids.isEmpty()) flushDelete(ids);
+        } catch (Exception e) {
+            log.warn("Failed to clean unreferenced images under {}: {}", prefix, e.getMessage());
+        }
+    }
+
     /** Deletes a user's avatars ({@code avatars/{userId}/}). */
     public void deleteUserFolder(String userId) {
         deletePrefix("avatars/" + userId + "/");

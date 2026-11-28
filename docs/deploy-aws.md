@@ -115,6 +115,24 @@ Tạo xong, chép **Endpoint** (dạng `codequill-db.xxxx.ap-southeast-1.rds.ama
 
 AWS SDK trong backend tự lấy credential tạm thời từ role này. Vì vậy `.env` trên server **không cần** `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. Có thể xoá access key của IAM user đã tạo cho môi trường dev nếu không dùng nữa.
 
+### Gửi email xác minh qua Amazon SES (audit 28/11 S-3)
+
+Đăng ký bằng email gửi link `https://<domain>/verify-email?token=…`; chưa xác minh thì không đăng nhập được.
+
+1. **SES** (cùng region, ví dụ `ap-southeast-1`) → **Identities** → **Create identity** → **Domain** → thêm các bản ghi DKIM vào DNS của domain.
+2. Tài khoản SES mới nằm trong *sandbox* (chỉ gửi được tới địa chỉ đã xác minh): **Account dashboard** → **Request production access**.
+3. Gắn thêm vào role `codequill-ec2` một policy (thay `DOMAIN`, `ACCOUNT_ID`):
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": "ses:SendEmail",
+         "Resource": "arn:aws:ses:ap-southeast-1:ACCOUNT_ID:identity/DOMAIN" }
+     ]
+   }
+   ```
+4. Trong `/opt/codequill/.env`: `MAIL_PROVIDER=ses`, `MAIL_FROM=no-reply@DOMAIN`. Với `MAIL_PROVIDER=log` (mặc định), link chỉ được ghi vào log của backend.
+
 ## 5. SSH key
 
 Tạo một cặp key trên máy bạn. Cùng một key này dùng cho cả bạn lẫn GitHub Actions; nếu muốn tách riêng thì tạo thêm một key thứ hai.

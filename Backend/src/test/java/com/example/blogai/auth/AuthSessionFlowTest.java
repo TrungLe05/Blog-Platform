@@ -23,13 +23,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * login path) and H-6 (logout revokes access + refresh tokens and clears the cookie).
  * Runs against the real security filter chain and database, like contextLoads.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.rate-limit.enabled=false")
 @AutoConfigureMockMvc
 class AuthSessionFlowTest {
 
     private static final String PASSWORD = "Password123";
 
     @Autowired MockMvc mvc;
+    @Autowired com.example.blogai.user.UserRepository userRepository;
     private final ObjectMapper json = new ObjectMapper();
 
     private String email;
@@ -42,6 +43,10 @@ class AuthSessionFlowTest {
                         .content("{\"email\":\"" + email + "\",\"passwordHash\":\"" + PASSWORD + "\",\"fullName\":\"Session\"}"))
                 .andReturn().getResponse();
         assertThat(res.getStatus()).isEqualTo(200);
+        // stands in for opening the confirmation email (S-3, covered by Audit20261128FlowTest)
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        userRepository.save(user);
     }
 
     private MockHttpServletResponse login() throws Exception {

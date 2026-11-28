@@ -18,7 +18,7 @@ export function useBlogDetail(blogId: string | undefined) {
   const [followOverride, setFollowOverride] = useState<boolean | null>(null);
   const [isBlogLoading, setIsBlogLoading] = useState(true);
 
-  const isAuthor = blogDetail?.author.email === user?.email;
+  const isAuthor = !!user && blogDetail?.author.id === user.id;
   const isFollowing =
     followOverride !== null
       ? followOverride

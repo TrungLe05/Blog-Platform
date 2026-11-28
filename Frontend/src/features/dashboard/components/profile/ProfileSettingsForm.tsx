@@ -7,7 +7,11 @@ interface ProfileSettingsFormProps {
   onSave: () => void;
 }
 
+const MAX_NAME = 50;
+
 function ProfileSettingsForm({ form, saved, onFormChange, onSave }: ProfileSettingsFormProps) {
+  const name = form.fullName.trim();
+  const nameError = !name ? "Enter your name." : name.length > MAX_NAME ? `Use at most ${MAX_NAME} characters.` : null;
   return (
     <section id="dash-edit-panel" className="panel flex scroll-mt-6 flex-col gap-4 p-6">
       <div className="flex flex-col gap-1">
@@ -20,15 +24,23 @@ function ProfileSettingsForm({ form, saved, onFormChange, onSave }: ProfileSetti
           className="input"
           autoComplete="name"
           value={form.fullName}
+          maxLength={MAX_NAME + 10}
+          aria-invalid={!!nameError}
+          aria-describedby={nameError ? "profile-name-error" : undefined}
           onChange={(e) => onFormChange("fullName", e.target.value)}
         />
+        {nameError && (
+          <span id="profile-name-error" className="field-error">
+            {nameError}
+          </span>
+        )}
       </label>
       <label className="field">
         Email
         <input className="input" value={form.email} disabled />
       </label>
       <div>
-        <button type="button" onClick={onSave} className="btn btn-primary">
+        <button type="button" onClick={onSave} className="btn btn-primary" disabled={!!nameError}>
           {saved ? (
             <>
               <Check size={15} /> Saved

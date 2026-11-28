@@ -59,3 +59,14 @@ storage:
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  # Sign-up confirmation email (audit 28/11 S-3): "log" writes the link to the log (dev), "ses" sends it with Amazon SES
+  mail:
+    provider: ${MAIL_PROVIDER:log}
+    from: ${MAIL_FROM:no-reply@localhost}
+  # Limits on the public auth endpoints, per client IP / email (audit 28/11 S-2); answers 429 + Retry-After
+  rate-limit:
+    enabled: true
+    login-per-email: 5     # per 15 minutes
+    login-per-ip: 20       # per minute
+    register-per-ip: 5     # per hour
+    resend-per-email: 3    # per hour

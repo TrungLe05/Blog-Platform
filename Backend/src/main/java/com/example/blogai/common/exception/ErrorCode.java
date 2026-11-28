@@ -35,6 +35,11 @@ public enum ErrorCode {
     EMAIL_ALREADY_EXISTED(2010, "Email already exists", HttpStatus.CONFLICT),
     EMAIL_INVALID_FORMAT(2011, "Email is not in the correct format", HttpStatus.BAD_REQUEST),
     EMAIL_REQUIRED(2012, "Email is required", HttpStatus.BAD_REQUEST),
+    // 403, not 401: the frontend treats 401 as an expired session (audit 28/11 S-3)
+    EMAIL_NOT_VERIFIED(2013, "Please confirm your email before signing in", HttpStatus.FORBIDDEN),
+    FULL_NAME_REQUIRED(2015, "Full name is required", HttpStatus.BAD_REQUEST),
+    FULL_NAME_TOO_LONG(2016, "Full name must be at most 50 characters", HttpStatus.BAD_REQUEST),
+    VERIFICATION_TOKEN_INVALID(2014, "This confirmation link is invalid or has expired", HttpStatus.BAD_REQUEST),
 
     // ===== PASSWORD =====
     PASSWORD_REQUIRED(2020, "Password is required", HttpStatus.BAD_REQUEST),

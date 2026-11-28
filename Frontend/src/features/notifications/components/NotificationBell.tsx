@@ -43,6 +43,23 @@ function getIcon(type: string, className = "w-5 h-5") {
   return <Icon className={className} />;
 }
 
+/**
+ * Where a notification leads (audit 28/11 U-4): a follow opens the follower's profile, an unlocked
+ * chat or a message opens the conversation. null = not clickable.
+ */
+function targetOf(n: NotificationPayload): { to: string; state?: Record<string, string> } | null {
+  switch (n.type) {
+    case "FOLLOW":
+      return n.fromUserId ? { to: `/user/${n.fromUserId}` } : null;
+    case "CHAT_UNLOCKED":
+      return n.fromUserId ? { to: "/messages", state: { focusUserId: n.fromUserId } } : null;
+    case "NEW_MESSAGE":
+      return n.conversationId ? { to: "/messages", state: { focusConversationId: n.conversationId } } : null;
+    default:
+      return null;
+  }
+}
+
 function timeAgo(timestamp: string) {
   const diff = Date.now() - new Date(timestamp).getTime();
   const mins = Math.floor(diff / 60000);
@@ -107,7 +124,7 @@ export function NotificationBell() {
               </div>
             ) : (
               notifications.map((n, i) => {
-                const clickable = n.type == "NEW_MESSAGE" && !!n.conversationId;
+                const target = targetOf(n);
                 const body = (
                   <>
                     <span className="relative shrink-0">
@@ -122,13 +139,14 @@ export function NotificationBell() {
                     </span>
                   </>
                 );
-                return clickable ? (
+                return target ? (
                   <button
                     key={i}
                     className="flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left transition-colors last:border-0 hover:bg-surface"
                     onClick={() => {
+                      // the badge was cleared when the menu opened; close it and go
                       setOpen(false);
-                      navigate("/messages", { state: { focusConversationId: n.conversationId } });
+                      navigate(target.to, target.state ? { state: target.state } : undefined);
                     }}
                   >
                     {body}

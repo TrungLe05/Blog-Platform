@@ -1,7 +1,7 @@
 package com.example.blogai.follow;
 
 import com.example.blogai.common.response.ApiResponse;
-import com.example.blogai.user.dto.UserResponse;
+import com.example.blogai.user.dto.PublicUserResponse;
 import com.example.blogai.user.entity.User;
 
 import lombok.AccessLevel;
@@ -45,17 +45,17 @@ public class FollowController {
     }
 
     @GetMapping("/followers")
-    public ApiResponse<List<UserResponse>> getFollowers(
+    public ApiResponse<List<PublicUserResponse>> getFollowers(
             @AuthenticationPrincipal User user) {
-        return ApiResponse.<List<UserResponse>>builder()
+        return ApiResponse.<List<PublicUserResponse>>builder()
                 .result(followService.getFollowers(user.getId()))
                 .build();
     }
 
     @GetMapping("/following")
-    public ApiResponse<List<UserResponse>> getFollowing(
+    public ApiResponse<List<PublicUserResponse>> getFollowing(
             @AuthenticationPrincipal User user) {
-        return ApiResponse.<List<UserResponse>>builder()
+        return ApiResponse.<List<PublicUserResponse>>builder()
                 .result(followService.getFollowing(user.getId()))
                 .build();
     }

@@ -1,5 +1,6 @@
 import { ConversationResponse } from "@/features/messages/types/message.types";
 import Avatar from "@/shared/components/common/Avatar";
+import { MessageCirclePlus } from "lucide-react";
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
@@ -39,9 +40,17 @@ export default function ConversationItem({ conv, isActive, userId, onSelect }: P
           )}
         </span>
         <span className="flex items-center justify-between gap-2">
-          <span className={`truncate text-[13px] ${unread ? "font-medium text-foreground" : "text-muted-foreground"}`}>
-            {conv.lastMessage ? `${conv.lastMessageSenderId === userId ? "You: " : ""}${conv.lastMessage}` : "Say hello"}
-          </span>
+          {conv.lastMessage ? (
+            <span className={`truncate text-[13px] ${unread ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+              {`${conv.lastMessageSenderId === userId ? "You: " : ""}${conv.lastMessage}`}
+            </span>
+          ) : (
+            // a hint from the app, styled so it cannot pass for a message the other person sent (U-5)
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] italic text-subtle-foreground">
+              <MessageCirclePlus size={13} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">No messages yet. Start the conversation.</span>
+            </span>
+          )}
           {unread && (
             <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-brand-foreground">
               {conv.unreadCount > 9 ? "9+" : conv.unreadCount}

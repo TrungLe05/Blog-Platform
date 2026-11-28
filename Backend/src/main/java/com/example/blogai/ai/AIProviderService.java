@@ -34,14 +34,22 @@ public class AIProviderService {
 
     ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Sent with every request: writers use Vietnamese as well as English, and "Improve" used to
+     * answer a Vietnamese summary in English (audit 28/11 M-6).
+     */
+    static final String SYSTEM_PROMPT = "You are the writing assistant of a blogging platform. "
+            + "Always reply in the same language as the user's text (for example, Vietnamese text gets a Vietnamese answer). "
+            + "Never translate it. When asked for JSON, keep the JSON keys exactly as given and write the values in that language.";
+
     public String chat(String prompt) {
         try {
             String body = objectMapper.writeValueAsString(Map.of(
                     "model", "deepseek/deepseek-v4-flash",
-                    "messages", List.of(Map.of(
-                            "role", "user",
-                            "content", prompt
-                    ))
+                    "messages", List.of(
+                            Map.of("role", "system", "content", SYSTEM_PROMPT),
+                            Map.of("role", "user", "content", prompt)
+                    )
             ));
 
             Request request = new Request.Builder()

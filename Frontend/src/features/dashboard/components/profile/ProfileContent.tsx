@@ -8,7 +8,7 @@ import { extractApiError } from "@/shared/api/apiError";
 import followApi from "@/features/user/api/followApi";
 
 import { BlogResponse } from "@/features/blog/types/blog.types";
-import { User } from "@/features/user/types/user.types";
+import { PublicUser } from "@/features/user/types/user.types";
 import LoadingSpinner from "@/shared/components/common/LoadingSpinner";
 import ProfileBanner from "./ProfileBanner";
 import BlogPostsList from "./BlogPostsList";
@@ -46,8 +46,8 @@ export function ProfileContent({ onEditBlog }: ProfileContentProps) {
   const [followModal, setFollowModal] = useState<
     "followers" | "following" | null
   >(null);
-  const [followers, setFollowers] = useState<User[]>([]);
-  const [following, setFollowing] = useState<User[]>([]);
+  const [followers, setFollowers] = useState<PublicUser[]>([]);
+  const [following, setFollowing] = useState<PublicUser[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [deletingBlogId, setDeletingBlogId] = useState<string | null>(null);
 
@@ -77,10 +77,14 @@ export function ProfileContent({ onEditBlog }: ProfileContentProps) {
   const filterDraftBlog = myDraftBlog.filter((blog) => blog != null);
 
   const handleSave = async () => {
+    const fullName = form.fullName.trim();
+    if (!fullName || fullName.length > 50) return; // the form shows why
     setIsLoading(true);
     try {
-      const { data } = await userApi.updateMe({ fullName: form.fullName });
+      const { data } = await userApi.updateMe({ fullName });
+      // show what the server stored, not what was typed (M-4)
       setUser(data.result);
+      setForm((f) => ({ ...f, fullName: data.result.fullName }));
       setSaved(true);
     } catch (err) {
       toast.error(extractApiError(err));
