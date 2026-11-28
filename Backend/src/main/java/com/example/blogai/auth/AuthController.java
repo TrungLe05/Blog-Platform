@@ -17,6 +17,7 @@ import com.example.blogai.user.dto.UpdateProfileRequest;
 import com.example.blogai.user.dto.UserResponse;
 import com.example.blogai.user.entity.User;
 
+import io.micrometer.core.instrument.Metrics;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -101,7 +102,17 @@ public class AuthController {
     public ApiResponse<AuthResponse> login(@RequestBody @Valid LoginRequest request,
                                            HttpServletRequest http, HttpServletResponse response){
         rateLimiter.checkLogin(http.getRemoteAddr(), request.getEmail());
-        AuthResponse auth = authService.login(request);
+        AuthResponse auth;
+        try {
+            auth = authService.login(request);
+        } catch (AppException e) {
+            // codequill_auth_logins_total{outcome="INVALID_CREDENTIALS"|…} (admin-roadmap §4.2)
+            Metrics.counter("codequill.auth.logins",
+                    "provider", "LOCAL", "outcome", e.getErrorCode().name()).increment();
+            throw e;
+        }
+        Metrics.counter("codequill.auth.logins",
+                "provider", "LOCAL", "outcome", auth.isRequire2FA() ? "OTP_REQUIRED" : "OK").increment();
         rateLimiter.loginSucceeded(request.getEmail());
         return ApiResponse.<AuthResponse>builder()
                 .result(moveRefreshTokenToCookie(auth, response))

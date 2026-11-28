@@ -18,6 +18,8 @@ public interface BlogMapper {
     @Mapping(target = "blogId", source = "id")
     @Mapping(target = "tags", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
+    // author-only: BlogService sets it where the reader is the author
+    @Mapping(target = "moderationState", ignore = true)
     BlogResponse toResponse(Blog blog);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)

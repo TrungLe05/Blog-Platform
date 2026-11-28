@@ -255,6 +255,38 @@ docker compose -p codequill -f docker-compose.prod.yml --env-file .env --env-fil
   cd /opt/codequill && cp release.env.previous release.env && bash remote-deploy.sh --restart
   ```
 
+### Tạo tài khoản ADMIN (docs/admin-roadmap.md §1.2)
+
+Không có giao diện nâng quyền. Tài khoản ADMIN đầu tiên do backend tạo khi khởi động (`ApplicationInitConfig`), từ `/opt/codequill/.env`:
+
+```
+ADMIN_EMAIL=admin@DOMAIN
+ADMIN_PASSWORD=<ít nhất 12 ký tự>
+ADMIN_FULL_NAME=Administrator
+```
+
+1. Deploy (hoặc `bash remote-deploy.sh --restart`). Log backend ghi `Created the initial ADMIN account …`. Tài khoản không cần xác minh email.
+2. Đăng nhập, **bật 2FA** (Settings → Security). Trang `/admin` chỉ mở khi đã bật 2FA.
+3. **Xoá `ADMIN_PASSWORD` khỏi `.env`.** Các lần khởi động sau không đổi mật khẩu của tài khoản đã có.
+
+Nếu email đó đã có tài khoản: tài khoản được nâng lên ADMIN chỉ khi email đã được xác minh; mật khẩu giữ nguyên. ADMIN khác thêm bằng SQL trên RDS: `UPDATE users SET role = 'ADMIN' WHERE email = '…';` (hạ quyền: `role = 'USER'`).
+
+### Metrics với Grafana Cloud (docs/admin-roadmap.md §4.2)
+
+1. Tạo tài khoản Grafana Cloud (gói miễn phí), chọn region gần nhất.
+2. **My Account** → stack → **Prometheus** → **Details**: lấy *Remote Write Endpoint* và *Username*; tạo một access policy token có quyền `metrics:write`.
+3. Thêm vào `/opt/codequill/.env`:
+   ```
+   COMPOSE_PROFILES=metrics
+   GRAFANA_CLOUD_PROMETHEUS_URL=https://prometheus-prod-XX-....grafana.net/api/prom/push
+   GRAFANA_CLOUD_PROMETHEUS_USER=123456
+   GRAFANA_CLOUD_API_KEY=glc_...
+   GRAFANA_URL=https://<stack>.grafana.net/d/codequill
+   ```
+   Lần deploy sau (hoặc `bash remote-deploy.sh --restart`) sẽ chạy thêm container `alloy`. Nếu thiếu các giá trị này, đừng bật profile `metrics`: container lỗi sẽ làm `up --wait` thất bại và deploy bị rollback.
+4. Trong Grafana: **Dashboards** → **New** → **Import** → tải `deploy/grafana/codequill-dashboard.json`, chọn data source Prometheus của stack.
+5. Kiểm tra metrics không lộ ra Internet: `curl -s -o /dev/null -w "%{http_code}" https://DOMAIN/api/v1/actuator/prometheus` phải trả `404`.
+
 ## 11. Chi phí tham khảo (ap-southeast-1, on-demand)
 
 | Tài nguyên | Ước tính / tháng |

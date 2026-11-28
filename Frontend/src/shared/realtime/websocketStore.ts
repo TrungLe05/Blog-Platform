@@ -25,13 +25,24 @@ export interface ChatMessagePayload {
 
 
 export interface NotificationPayload {
-  type: "FOLLOW" | "CHAT_UNLOCKED" | "CHAT_SETUP_FAILED" | "NEW_MESSAGE";
+  type:
+    | "FOLLOW"
+    | "CHAT_UNLOCKED"
+    | "CHAT_SETUP_FAILED"
+    | "NEW_MESSAGE"
+    // admin and moderation decisions (docs/admin-roadmap.md); fromUserName is "Codequill"
+    | "ACCOUNT_WARNED"
+    | "ACCOUNT_SUSPENDED"
+    | "BLOG_HIDDEN"
+    | "BLOG_RESTORED";
   fromUserId: string;
   fromUserName: string;
   fromAvatarUrl?: string;
   timestamp: string;
   conversationId?: string;
   messageCount?: number; // số tin nhắn gộp từ cùng 1 user
+  /** Admin notices: the reason as a string, or { message, blogId } for a story. */
+  data?: string | { message?: string; blogId?: string } | null;
 }
 
 interface WebSocketStore {

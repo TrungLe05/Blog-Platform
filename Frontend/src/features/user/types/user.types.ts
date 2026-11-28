@@ -10,4 +10,8 @@ export interface PublicUser {
 export interface User extends PublicUser {
   email: string;
   role: "USER" | "ADMIN";
+  /** Set by an admin (docs/admin-roadmap.md §1.1); WARNED shows a banner with the reason. */
+  status?: "ACTIVE" | "WARNED" | "SUSPENDED";
+  statusReason?: string | null;
+  suspendedUntil?: string | null;
 }

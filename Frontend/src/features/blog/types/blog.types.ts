@@ -23,6 +23,8 @@ export interface BlogResponse {
   updatedAt?: string;
   likeCount: number;
   likedByCurrentUser: boolean;
+  /** Author only (admin-roadmap §3.5): NONE, PENDING, FLAGGED, HIDDEN or CLEARED. */
+  moderationState?: "NONE" | "PENDING" | "FLAGGED" | "HIDDEN" | "CLEARED" | null;
 }
 
 export interface TagResponse{

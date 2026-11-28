@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { authApi } from "@/features/auth/api/authApi";
@@ -11,12 +11,17 @@ import { apiErrorCode, apiErrorStatus, tooManyRequestsMessage } from "@/shared/a
 
 /** ErrorCode.EMAIL_NOT_VERIFIED on the backend */
 const EMAIL_NOT_VERIFIED = 2013;
+/** ErrorCode.ACCOUNT_SUSPENDED (docs/admin-roadmap.md §1.1) */
+const ACCOUNT_SUSPENDED = 2005;
+const SUSPENDED_MESSAGE = "This account is suspended. If you think this is a mistake, contact the Codequill team.";
 
 function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  // Google/GitHub sign-in of a suspended account comes back as /login?error=suspended
+  const [error, setError] = useState<string | null>(params.get("error") === "suspended" ? SUSPENDED_MESSAGE : null);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
@@ -45,6 +50,8 @@ function LoginPage() {
     } catch (err) {
       if (apiErrorStatus(err) === 429) {
         setError(tooManyRequestsMessage(err));
+      } else if (apiErrorCode(err) === ACCOUNT_SUSPENDED) {
+        setError(SUSPENDED_MESSAGE);
       } else if (apiErrorCode(err) === EMAIL_NOT_VERIFIED) {
         setNeedsVerification(true);
         setError("Confirm your email first: open the link we sent when you signed up.");

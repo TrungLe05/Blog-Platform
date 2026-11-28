@@ -50,7 +50,9 @@ public class SecurityConfig {
             "/auth/verify-email", "/auth/resend-verification",
             "/blogs/4-viewest", "/ws/**",
             // liveness for the container healthcheck and the CD smoke test (status only, no details)
-            "/actuator/health"
+            "/actuator/health",
+            // scraped by Prometheus/Alloy inside the Docker network; Caddy blocks it from the internet
+            "/actuator/prometheus"
     };
 
     /** Only public while springdoc is on; prod turns it off (audit 28/11 M-1). */
@@ -79,6 +81,8 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests((request) ->
                         request.requestMatchers(publicEndpoints()).permitAll()
+                                // admin area: role here, @PreAuthorize on each controller, 2FA in AdminAccessInterceptor
+                                .requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
                                 .anyRequest().authenticated()
                 )
                 .cors(cors -> cors.configurationSource(corsConfig.corsConfigurationSource()))

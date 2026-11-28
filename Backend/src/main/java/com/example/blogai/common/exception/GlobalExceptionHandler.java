@@ -36,6 +36,8 @@ public class GlobalExceptionHandler {
     /** 429 + Retry-After for the auth rate limits (audit 28/11 S-2). */
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handlingRateLimit(RateLimitExceededException e) {
+        // codequill_rate_limited_total{scope=...} (admin-roadmap §4.2)
+        io.micrometer.core.instrument.Metrics.counter("codequill.rate.limited", "scope", e.getScope()).increment();
         ResponseEntity<ApiResponse<Void>> base = respond(ErrorCode.TOO_MANY_REQUESTS);
         return ResponseEntity.status(base.getStatusCode())
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
@@ -83,6 +85,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handlingDataIntegrityViolationException(DataIntegrityViolationException e) {
         log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        return respond(ErrorCode.DATA_CONFLICT);
+    }
+
+    /** Two writers saved the same row at once (e.g. an AI prompt). */
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingOptimisticLock(Exception e) {
         return respond(ErrorCode.DATA_CONFLICT);
     }
 

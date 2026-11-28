@@ -139,11 +139,11 @@ class BlogServiceVisibilityTest {
 
     @Test
     void feedOnlyQueriesPublishedBlogs() {
-        when(blogRepository.findByStatusOrderByCreatedAtDesc(BlogStatus.PUBLISHED)).thenReturn(List.of());
+        when(blogRepository.findPublicFeed()).thenReturn(List.of());
 
         assertThat(blogService.getAllBlogs()).isEmpty();
 
-        verify(blogRepository).findByStatusOrderByCreatedAtDesc(BlogStatus.PUBLISHED);
+        verify(blogRepository).findPublicFeed();
         verify(blogRepository, never()).findAll();
     }
 
@@ -160,10 +160,10 @@ class BlogServiceVisibilityTest {
 
     @Test
     void topViewedUsesTop4PublishedQuery() {
-        when(blogRepository.findTop4ByStatusOrderByViewCountDesc(BlogStatus.PUBLISHED)).thenReturn(List.of());
+        when(blogRepository.findTop4ByStatusAndModerationStateNotOrderByViewCountDesc(BlogStatus.PUBLISHED, com.example.blogai.blog.entity.ModerationState.HIDDEN)).thenReturn(List.of());
 
         assertThat(blogService.get4BlogViewest()).isEmpty();
 
-        verify(blogRepository).findTop4ByStatusOrderByViewCountDesc(BlogStatus.PUBLISHED);
+        verify(blogRepository).findTop4ByStatusAndModerationStateNotOrderByViewCountDesc(BlogStatus.PUBLISHED, com.example.blogai.blog.entity.ModerationState.HIDDEN);
     }
 }

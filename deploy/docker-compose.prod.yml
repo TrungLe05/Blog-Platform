@@ -4,6 +4,9 @@
 #   web      Caddy: HTTPS (Let's Encrypt) for SITE_ADDRESS, serves the React build,
 #            proxies /api/* (REST, OAuth2 callbacks, SockJS/WebSocket) to the backend
 #   backend  Spring Boot, prod profile; only reachable through Caddy
+#   alloy    (profile "metrics", optional) Grafana Alloy: scrapes the backend's /actuator/prometheus
+#            inside this network and pushes to Grafana Cloud (docs/admin-roadmap.md §4.2).
+#            Turn it on with COMPOSE_PROFILES=metrics and the GRAFANA_CLOUD_* values in .env.
 name: codequill
 
 services:
@@ -52,6 +55,52 @@ services:
       retries: 3
     logging: *logging
 
+  alloy:
+    image: grafana/alloy:latest
+    profiles: ["metrics"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    configs:
+      - source: alloy_config
+        target: /etc/alloy/config.alloy
+    environment:
+      GRAFANA_CLOUD_PROMETHEUS_URL: ${GRAFANA_CLOUD_PROMETHEUS_URL:-}
+      GRAFANA_CLOUD_PROMETHEUS_USER: ${GRAFANA_CLOUD_PROMETHEUS_USER:-}
+      GRAFANA_CLOUD_API_KEY: ${GRAFANA_CLOUD_API_KEY:-}
+    mem_limit: 192m
+    volumes:
+      - alloy_data:/var/lib/alloy/data
+    logging: *logging
+
+configs:
+  # Inline so deploy.sh copies nothing extra. No "$" in here: compose would interpolate it.
+  alloy_config:
+    content: |
+      prometheus.scrape "codequill" {
+        targets         = [{"__address__" = "backend:8080"}]
+        metrics_path    = "/api/v1/actuator/prometheus"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+      }
+
+      prometheus.remote_write "grafana_cloud" {
+        endpoint {
+          url = sys.env("GRAFANA_CLOUD_PROMETHEUS_URL")
+          basic_auth {
+            username = sys.env("GRAFANA_CLOUD_PROMETHEUS_USER")
+            password = sys.env("GRAFANA_CLOUD_API_KEY")
+          }
+        }
+      }
+
 volumes:
+  alloy_data:
   caddy_data:
   caddy_config:

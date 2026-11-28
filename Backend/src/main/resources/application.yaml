@@ -35,6 +35,24 @@ springdoc:
     enabled: true
     path: /v3/api-docs
 
+# Metrics (docs/admin-roadmap.md §4.2). /actuator/prometheus is reachable only inside the Docker
+# network: the backend port is not published and Caddy answers 404 for /api/v1/actuator/* except health.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: codequill
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        codequill.ai.requests: true
+
 jwt:
   secret: ${JWT_SECRET}
   expiration: 3600
@@ -59,10 +77,20 @@ storage:
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  # First ADMIN account, created at startup by ApplicationInitConfig when both values are set
+  # (no email confirmation needed). Remove ADMIN_PASSWORD once the account exists.
+  init:
+    admin:
+      email: ${ADMIN_EMAIL}
+      password: ${ADMIN_PASSWORD}
+      full-name: ${ADMIN_FULL_NAME}
+  # Link from the admin overview to Grafana (system metrics); empty = no link
+  admin:
+    grafana-url: ${GRAFANA_URL}
   # Sign-up confirmation email (audit 28/11 S-3): "log" writes the link to the log (dev), "ses" sends it with Amazon SES
   mail:
-    provider: ${MAIL_PROVIDER:log}
-    from: ${MAIL_FROM:no-reply@localhost}
+    provider: ${MAIL_PROVIDER}
+    from: ${MAIL_FROM}
   # Limits on the public auth endpoints, per client IP / email (audit 28/11 S-2); answers 429 + Retry-After
   rate-limit:
     enabled: true
@@ -70,3 +98,13 @@ app:
     login-per-ip: 20       # per minute
     register-per-ip: 5     # per hour
     resend-per-email: 3    # per hour
+    ai-preview-per-hour: 30  # admin "Try it" on a prompt, per admin
+    reports-per-hour: 10     # story reports and appeals, per user
+  # AI moderation of published stories (docs/admin-roadmap.md §3). auto-hide stays off until the
+  # false-positive rate is measured (decision D-5): until then the model only flags stories for admins.
+  moderation:
+    enabled: ${MODERATION_ENABLED}
+    auto-hide: ${MODERATION_AUTO_HIDE}
+    hide-threshold: 0.85
+    reports-to-flag: 3
+    retry-interval: PT10M

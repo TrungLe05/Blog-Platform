@@ -11,6 +11,7 @@ import { ActiveView } from "@/features/dashboard/types/dashboard.types";
 import SettingsView from "@/features/dashboard/views/SettingsView";
 import Enable2FADialog from "@/features/auth/components/TwoFAPromptDialog";
 import StatsView from "@/features/dashboard/views/StatsView";
+import { AccountNotice } from "@/features/dashboard/components/AccountNotice";
 
 
 const VALID_VIEWS: ActiveView[] = ["write", "stats", "profile", "settings"];
@@ -41,6 +42,7 @@ function DashboardPage() {
           </div>
         </div>
       </header>
+      <AccountNotice />
 
       <div className="flex flex-1 overflow-hidden">
         <DashboardSidebar />
