@@ -48,17 +48,24 @@ public class AuthService {
 
     RecoveryCodeService recoveryCodeService;
 
+    EmailVerificationService emailVerificationService;
+
     static final int MAX_OTP_ATTEMPTS = 5;
 
     /** Wrong-OTP count per temp token (jti); entries go away on success or lockout. */
     java.util.Map<String, Integer> otpAttempts = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Creates an unverified account and emails the confirmation link (audit 28/11 S-3). */
+    @org.springframework.transaction.annotation.Transactional
     public UserResponse register(RegisterRequest request) {
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTED);
         }
         User user = userMapper.toUser(request);
         user.setPasswordHash(passwordEncoder.encode(request.getPasswordHash()));
-        return userMapper.toResponse(userRepository.save(user));
+        user.setEmailVerified(false);
+        User saved = userRepository.save(user);
+        emailVerificationService.sendVerification(saved);
+        return userMapper.toResponse(saved);
     }
 
     // Login step 1: Verify email and password
@@ -69,6 +76,11 @@ public class AuthService {
                 .filter(u -> u.getPasswordHash() != null
                         && passwordEncoder.matches(request.getPassword(), u.getPasswordHash()))
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
+
+        // Only after the password matched, so this does not reveal which emails exist (S-3)
+        if (!user.isEmailVerified()) {
+            throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED);
+        }
 
         if(user.isTotpVerified()){
             return AuthResponse.builder()

@@ -25,6 +25,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.ZoneId;
@@ -143,7 +145,7 @@ public class BlogService {
                 followRepository.existsByFollowerIdAndFollowingId(
                         currentUserId, blog.getAuthor().getId());
 
-        response.setAuthor(userMapper.toResponse(blog.getAuthor(),isFollowing));
+        response.setAuthor(userMapper.toPublicResponse(blog.getAuthor(), isFollowing));
         response.setBlogStatus(blog.getStatus().name());
         response.setTags(getTagsByBlogId(blog.getId()));
         return response;
@@ -297,7 +299,24 @@ public class BlogService {
 
         BlogResponse response = buildResponse(blogRepository.save(blog));
         response.setTags(new ArrayList<>(validTagMap.keySet()));
+        cleanUpImagesAfterCommit(blogId.toString(), blog.getContent());
         return response;
+    }
+
+    /**
+     * Removes content images the saved HTML no longer uses (audit 28/11 M-3). Runs after commit,
+     * so a failed save never deletes images the previous version still shows.
+     */
+    private void cleanUpImagesAfterCommit(String blogId, String content) {
+        Runnable cleanUp = () -> storageService.deleteUnreferencedBlogImages(blogId, content);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() { cleanUp.run(); }
+            });
+        } else {
+            cleanUp.run();
+        }
     }
 
     public void deleteBlog(UUID blogId, String currentUserId) {

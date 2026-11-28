@@ -8,7 +8,7 @@ import com.example.blogai.realtime.NotificationPayload;
 import com.example.blogai.realtime.WebSocketService;
 import com.example.blogai.user.UserMapper;
 import com.example.blogai.user.UserRepository;
-import com.example.blogai.user.dto.UserResponse;
+import com.example.blogai.user.dto.PublicUserResponse;
 import com.example.blogai.user.entity.User;
 
 import lombok.AccessLevel;
@@ -98,17 +98,17 @@ public class FollowService {
         followRepository.flush(); // đảm bảo DELETE committed trước khi return
     }
 
-    public List<UserResponse> getFollowers(UUID userId) {
+    public List<PublicUserResponse> getFollowers(UUID userId) {
         return followRepository.findByFollowingId(userId)
                 .stream()
-                .map(f -> userMapper.toResponse(f.getFollower()))
+                .map(f -> userMapper.toPublicResponse(f.getFollower()))
                 .toList();
     }
 
-    public List<UserResponse> getFollowing(UUID userId) {
+    public List<PublicUserResponse> getFollowing(UUID userId) {
         return followRepository.findByFollowerId(userId)
                 .stream()
-                .map(f -> userMapper.toResponse(f.getFollowing()))
+                .map(f -> userMapper.toPublicResponse(f.getFollowing()))
                 .toList();
     }
 }

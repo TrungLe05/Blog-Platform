@@ -2,6 +2,7 @@ package com.example.blogai.user;
 
 import com.example.blogai.common.response.ApiResponse;
 import com.example.blogai.common.response.PagedResponse;
+import com.example.blogai.user.dto.PublicUserResponse;
 import com.example.blogai.user.dto.UserResponse;
 import com.example.blogai.user.entity.User;
 
@@ -24,9 +25,9 @@ public class UserController {
     // Registration lives in POST /auth/register (the old duplicate /users/register is gone).
 
     @GetMapping("/{userId}")
-    public ApiResponse<UserResponse> getUser(@PathVariable UUID userId, @AuthenticationPrincipal User currentUser) {
+    public ApiResponse<PublicUserResponse> getUser(@PathVariable UUID userId, @AuthenticationPrincipal User currentUser) {
         // principal is our User entity (set by JwtAuthFilter), not a Spring Jwt — that was always null (audit H-8)
-        return ApiResponse.<UserResponse>builder()
+        return ApiResponse.<PublicUserResponse>builder()
                 .result(userService.getUser(userId, currentUser.getId()))
                 .build();
     }
@@ -48,13 +49,13 @@ public class UserController {
      * GET /users/search?keyword=john&page=0&size=10
      */
     @GetMapping("/search")
-    public ApiResponse<PagedResponse<UserResponse>> searchUsers(
+    public ApiResponse<PagedResponse<PublicUserResponse>> searchUsers(
             @AuthenticationPrincipal User user,
             @RequestParam String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
-        return ApiResponse.<PagedResponse<UserResponse>>builder()
+        return ApiResponse.<PagedResponse<PublicUserResponse>>builder()
                 .result(userService.searchUsers(keyword, page, size, user.getId()))
                 .build();
     }

@@ -3,6 +3,7 @@ package com.example.blogai.user;
 import com.example.blogai.auth.dto.RegisterRequest;
 import com.example.blogai.user.dto.ChangePasswordRequest;
 import com.example.blogai.user.dto.UpdateProfileRequest;
+import com.example.blogai.user.dto.PublicUserResponse;
 import com.example.blogai.user.dto.UserResponse;
 import com.example.blogai.user.entity.User;
 
@@ -18,6 +19,13 @@ public interface UserMapper {
     // ✅ giữ lại overload không cần isFollowing (cho các chỗ không cần check follow)
 //    @Mapping(target = "isFollowing", constant = "false")
     UserResponse toResponse(User user);
+
+    /** Public view of another user: no email or role (audit 28/11 S-1). */
+    @Mapping(target = "isFollowing", expression = "java(isFollowing)")
+    PublicUserResponse toPublicResponse(User user, @Context boolean isFollowing);
+
+    @Mapping(target = "isFollowing", constant = "false")
+    PublicUserResponse toPublicResponse(User user);
 
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)

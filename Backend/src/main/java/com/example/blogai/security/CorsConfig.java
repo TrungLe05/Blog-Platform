@@ -49,7 +49,7 @@ public class CorsConfig {
      * overrides the yaml default with "", which used to leave the list empty and reject every
      * cross-origin request with 403 "Invalid CORS request".
      */
-    static List<String> resolveOriginPatterns(String raw) {
+    public static List<String> resolveOriginPatterns(String raw) {
         List<String> origins = raw == null ? List.of() : Arrays.stream(raw.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())

@@ -84,6 +84,11 @@ public class User implements UserDetails {
     @Column(name = "totp_verified", nullable = false)
     private boolean totpVerified = false;
 
+    /** Local sign-ups start unverified and cannot log in until they open the emailed link (audit 28/11 S-3). */
+    @ColumnDefault("false")
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = false;
+
     /** Last TOTP time step accepted; a code from this step or earlier is rejected (no replay). */
     @Column(name = "totp_last_used_step")
     private Long totpLastUsedStep;

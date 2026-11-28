@@ -27,13 +27,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * End-to-end regressions for the remaining audit items, through the real filter chain and DB:
  * H-8, M-1, M-2, M-3, M-4, M-5, M-6, M-9, M-11.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.rate-limit.enabled=false")
 @AutoConfigureMockMvc
 class AuditRegressionFlowTest {
 
     private static final String PASSWORD = "Password123";
 
     @Autowired MockMvc mvc;
+    @Autowired com.example.blogai.user.UserRepository userRepository;
     private final ObjectMapper json = new ObjectMapper();
 
     private Session alice;
@@ -54,6 +55,10 @@ class AuditRegressionFlowTest {
         MockHttpServletResponse reg = call(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"passwordHash\":\"" + PASSWORD + "\",\"fullName\":\"" + name + "\"}"));
         assertThat(reg.getStatus()).isEqualTo(200);
+        // stands in for opening the confirmation email (S-3, covered by Audit20261128FlowTest)
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        userRepository.save(user);
         String token = body(call(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}")))
                 .path("result").path("token").asText();

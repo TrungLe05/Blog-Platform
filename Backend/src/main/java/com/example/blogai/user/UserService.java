@@ -8,6 +8,7 @@ import com.example.blogai.storage.S3StorageService;
 import com.example.blogai.storage.UploadType;
 import com.example.blogai.user.dto.ChangePasswordRequest;
 import com.example.blogai.user.dto.UpdateProfileRequest;
+import com.example.blogai.user.dto.PublicUserResponse;
 import com.example.blogai.user.dto.UserResponse;
 import com.example.blogai.user.entity.User;
 
@@ -39,10 +40,10 @@ public class UserService {
     S3StorageService storageService;
 
     FollowRepository followRepository;
-    public UserResponse getUser(UUID userId, UUID currentUserId) {
+    public PublicUserResponse getUser(UUID userId, UUID currentUserId) {
         var user = userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         // "following" = the current user follows this profile (was reversed)
-        return userMapper.toResponse(user, followRepository.existsByFollowerIdAndFollowingId(currentUserId, userId));
+        return userMapper.toPublicResponse(user, followRepository.existsByFollowerIdAndFollowingId(currentUserId, userId));
     }
 
     public UserResponse getMe(String email){
@@ -55,6 +56,7 @@ public class UserService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
+        if (request.getFullName() != null) request.setFullName(request.getFullName().trim());
         userMapper.updateProfileUser(user, request);
 
         // Upload avatar nếu có
@@ -99,14 +101,14 @@ public class UserService {
     }
 
     /**
-     * Tìm kiếm user theo keyword (fullName hoặc email), có phân trang.
+     * Tìm kiếm user theo keyword (fullName), có phân trang.
      *
      * @param keyword   từ khoá tìm kiếm (trống → trả trang đầu không filter)
      * @param page      trang hiện tại, 0-based
      * @param size      số item/trang (mặc định 10)
      * @param currentUserId loại trừ chính user đang gọi khỏi kết quả
      */
-    public PagedResponse<UserResponse> searchUsers(
+    public PagedResponse<PublicUserResponse> searchUsers(
             String keyword,
             int page,
             int size,
@@ -114,7 +116,7 @@ public class UserService {
     ) {
         // Nếu keyword trắng → trả empty thay vì dump toàn bộ DB
         if (!StringUtils.hasText(keyword)) {
-            return PagedResponse.<UserResponse>builder()
+            return PagedResponse.<PublicUserResponse>builder()
                     .items(List.of())
                     .page(page).size(size)
                     .totalElements(0).totalPages(0)
@@ -128,7 +130,7 @@ public class UserService {
         );
 
         var items = resultPage.getContent().stream()
-                .map(u -> userMapper.toResponse(
+                .map(u -> userMapper.toPublicResponse(
                         u,
                         followRepository.existsByFollowerIdAndFollowingId(currentUserId, u.getId())
                 ))

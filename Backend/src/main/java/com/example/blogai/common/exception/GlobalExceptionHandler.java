@@ -1,9 +1,11 @@
 package com.example.blogai.common.exception;
 
 import com.example.blogai.common.response.ApiResponse;
+import com.example.blogai.security.ratelimit.RateLimitExceededException;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,6 +31,15 @@ public class GlobalExceptionHandler {
         response.setCode(code.getCode());
         response.setMessage(code.getMessage());
         return ResponseEntity.status(code.getHttpStatus()).body(response);
+    }
+
+    /** 429 + Retry-After for the auth rate limits (audit 28/11 S-2). */
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingRateLimit(RateLimitExceededException e) {
+        ResponseEntity<ApiResponse<Void>> base = respond(ErrorCode.TOO_MANY_REQUESTS);
+        return ResponseEntity.status(base.getStatusCode())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
+                .body(base.getBody());
     }
 
     @ExceptionHandler(AppException.class)

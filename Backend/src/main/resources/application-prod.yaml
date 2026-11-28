@@ -38,3 +38,10 @@ spring:
 
 allowed:
   origins: ${ALLOWED_ORIGINS}
+
+# No public API docs in production (audit 28/11 M-1); SecurityConfig drops their paths from the public list too.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

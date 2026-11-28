@@ -1,6 +1,6 @@
 package com.example.blogai.chat.dto;
 
-import com.example.blogai.user.dto.UserResponse;
+import com.example.blogai.user.dto.PublicUserResponse;
 
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -14,7 +14,7 @@ import java.time.Instant;
 public class ConversationResponse {
     // thông tin conversation
     String id;
-    UserResponse otherUser;
+    PublicUserResponse otherUser;
     Instant createdAt;
 
     //thông tin message để trực quan hóa conversation
