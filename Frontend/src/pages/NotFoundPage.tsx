@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
+import { useSeo } from "@/shared/lib/seo";
 
 /** Any path the router does not know (audit 28/11 U-1); it used to render an empty page. */
 export default function NotFoundPage() {
+  useSeo({ title: "Page not found", noindex: true });
   return (
     <main className="flex flex-1 items-center">
       <div className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 py-24">

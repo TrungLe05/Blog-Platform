@@ -12,11 +12,13 @@ import SettingsView from "@/features/dashboard/views/SettingsView";
 import Enable2FADialog from "@/features/auth/components/TwoFAPromptDialog";
 import StatsView from "@/features/dashboard/views/StatsView";
 import { AccountNotice } from "@/features/dashboard/components/AccountNotice";
+import { useSeo } from "@/shared/lib/seo";
 
 
 const VALID_VIEWS: ActiveView[] = ["write", "stats", "profile", "settings"];
 
 function DashboardPage() {
+  useSeo({ title: "Dashboard", noindex: true });
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 

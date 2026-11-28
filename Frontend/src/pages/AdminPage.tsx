@@ -13,6 +13,7 @@ import { UsersView } from "@/features/admin/views/UsersView";
 import { PromptsView } from "@/features/admin/views/PromptsView";
 import { AuditLogView } from "@/features/admin/views/AuditLogView";
 import { apiErrorCode, extractApiError } from "@/shared/api/apiError";
+import { useSeo } from "@/shared/lib/seo";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -26,6 +27,7 @@ type Tab = (typeof TABS)[number]["key"];
 
 /** /admin (docs/admin-roadmap.md §1.4, §4.1); AdminRoute lets only ADMIN accounts in. */
 export default function AdminPage() {
+  useSeo({ title: "Admin", noindex: true });
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.some((t) => t.key === params.get("tab")) ? (params.get("tab") as Tab) : "overview";
   const [stats, setStats] = useState<AdminStats | null>(null);

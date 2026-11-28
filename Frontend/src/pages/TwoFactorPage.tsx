@@ -6,8 +6,10 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ShieldCheck, Loader2, Key } from "lucide-react";
 import Logo from "@/shared/components/common/Logo";
+import { useSeo } from "@/shared/lib/seo";
 
 const TwoFactorPage: React.FC = () => {
+  useSeo({ title: "Two-factor sign-in", noindex: true });
   const [mode, setMode] = useState<"otp" | "recovery">("otp");
 
   // OTP mode
