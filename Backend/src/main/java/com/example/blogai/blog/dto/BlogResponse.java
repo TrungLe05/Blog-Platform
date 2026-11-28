@@ -26,4 +26,6 @@ public class BlogResponse {
     String createdAt;
     long likeCount;
     boolean likedByCurrentUser;
+    /** Author-only: NONE, PENDING, FLAGGED, HIDDEN or CLEARED (admin-roadmap §3.5); null for readers. */
+    String moderationState;
 }

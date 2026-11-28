@@ -89,6 +89,34 @@ public class User implements UserDetails {
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified = false;
 
+    /** docs/admin-roadmap.md §1.1: ACTIVE, WARNED or SUSPENDED. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 16)
+    private AccountStatus status = AccountStatus.ACTIVE;
+
+    /** Why the admin warned or suspended the account; shown to the user. */
+    @Column(name = "status_reason", length = Integer.MAX_VALUE)
+    private String statusReason;
+
+    /** End of a suspension; null = until an admin lifts it. */
+    @Column(name = "suspended_until")
+    private Instant suspendedUntil;
+
+    /** JWTs issued at or before this second are refused (a suspension ends live sessions). */
+    @Column(name = "tokens_valid_after")
+    private Instant tokensValidAfter;
+
+    /** Suspended right now (a suspension with an end date in the past no longer counts). */
+    public boolean isSuspendedAt(Instant now) {
+        return status == AccountStatus.SUSPENDED && (suspendedUntil == null || suspendedUntil.isAfter(now));
+    }
+
+    /** False for a token issued before {@link #tokensValidAfter} (compared in whole seconds, like JWT iat). */
+    public boolean acceptsTokenIssuedAt(java.util.Date issuedAt) {
+        if (tokensValidAfter == null) return true;
+        return issuedAt != null && issuedAt.toInstant().getEpochSecond() > tokensValidAfter.getEpochSecond();
+    }
+
     /** Last TOTP time step accepted; a code from this step or earlier is rejected (no replay). */
     @Column(name = "totp_last_used_step")
     private Long totpLastUsedStep;

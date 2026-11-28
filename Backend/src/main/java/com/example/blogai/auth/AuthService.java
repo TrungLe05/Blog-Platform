@@ -13,6 +13,7 @@ import com.example.blogai.security.jwt.InvalidatedTokenRepository;
 import com.example.blogai.security.jwt.JwtService;
 import com.example.blogai.twofactor.RecoveryCodeService;
 import com.example.blogai.twofactor.TotpService;
+import com.example.blogai.user.AccountAccess;
 import com.example.blogai.user.UserMapper;
 import com.example.blogai.user.UserRepository;
 import com.example.blogai.user.dto.UserResponse;
@@ -81,6 +82,7 @@ public class AuthService {
         if (!user.isEmailVerified()) {
             throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED);
         }
+        AccountAccess.requireCanSignIn(user);
 
         if(user.isTotpVerified()){
             return AuthResponse.builder()
@@ -114,6 +116,8 @@ public class AuthService {
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
+
+        AccountAccess.requireCanSignIn(user);
 
         boolean verified;
 
@@ -196,6 +200,11 @@ public class AuthService {
                 .orElseThrow(
                 ()-> new AppException(ErrorCode.USER_NOT_EXISTED)
                 );
+        // a suspension also stops refreshing, and a refresh token from before the cut-off is dead
+        AccountAccess.requireCanSignIn(user);
+        if (!user.acceptsTokenIssuedAt(jwtClaimsSet.getIssueTime())) {
+            throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
+        }
 
         return AuthResponse.builder()
                 .token(jwtService.generateToken(user))

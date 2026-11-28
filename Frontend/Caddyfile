@@ -5,6 +5,13 @@
 
 	# Spring Boot: REST, OAuth2 login/callbacks, SockJS + WebSocket (/api/v1/ws)
 	handle /api/* {
+		# Actuator: only health is public; metrics are scraped inside the Docker network (admin-roadmap §4.2).
+		# respond runs before reverse_proxy (Caddy's directive order).
+		@actuator {
+			path /api/v1/actuator/*
+			not path /api/v1/actuator/health
+		}
+		respond @actuator 404
 		reverse_proxy backend:8080
 	}
 

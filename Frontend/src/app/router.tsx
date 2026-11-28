@@ -1,4 +1,6 @@
 import ProtectedRoute from "@/app/routes/ProtectedRoute";
+import AdminRoute from "@/app/routes/AdminRoute";
+import AdminPage from "@/pages/AdminPage";
 import BlogDetailPage from "@/pages/BlogDetailPage";
 import DashboardPage from "@/pages/DashboardPage";
 import ExplorePage from "@/pages/ExplorePage";
@@ -38,6 +40,9 @@ export default function Router() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/messages" element={<MessagingPage />} />
           <Route path="/user/:userId" element={<UserDetailPage />} />
+          <Route element={<AdminRoute />}>
+            <Route path="/admin" element={<AdminPage />} />
+          </Route>
         </Route>
       </Routes>
     </>

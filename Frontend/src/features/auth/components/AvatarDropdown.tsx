@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings, LogOut, KeyRound, Globe, UserRound } from "lucide-react";
+import { Settings, LogOut, KeyRound, Globe, UserRound, ShieldCheck } from "lucide-react";
 import useAuthStore from "@/features/auth/stores/authStore";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
 import { validateChangePassword } from "@/features/user/utils/userValidation";
@@ -106,6 +106,18 @@ export function AvatarDropdown({ onSettingsClick }: AvatarDropdownProps) {
                 >
                   <UserRound size={15} className="text-muted-foreground" />
                   Your profile
+                </button>
+              )}
+              {user?.role === "ADMIN" && (
+                <button
+                  onClick={() => {
+                    setDropdownOpen(false);
+                    navigate("/admin");
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface"
+                >
+                  <ShieldCheck size={15} className="text-muted-foreground" />
+                  Admin
                 </button>
               )}
               {menuItems.map((item) => (

@@ -8,9 +8,16 @@ import lombok.Getter;
 @Getter
 public class RateLimitExceededException extends AppException {
     private final long retryAfterSeconds;
+    /** Which limit was hit (login-ip, register-ip, report-user…); the metric tag. */
+    private final String scope;
 
     public RateLimitExceededException(long retryAfterSeconds) {
+        this(retryAfterSeconds, "unknown");
+    }
+
+    public RateLimitExceededException(long retryAfterSeconds, String scope) {
         super(ErrorCode.TOO_MANY_REQUESTS);
         this.retryAfterSeconds = retryAfterSeconds;
+        this.scope = scope;
     }
 }

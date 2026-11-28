@@ -1,6 +1,9 @@
 // components/common/NotificationBell.tsx
 import {
   Bell,
+  EyeOff,
+  Eye,
+  ShieldAlert,
   LucideIcon,
   MessageCircleHeart,
   MessageSquare,
@@ -13,7 +16,17 @@ import useWebSocketStore, {
 import { useNavigate } from "react-router-dom";
 import Avatar from "@/shared/components/common/Avatar";
 
-type NotificationType = "FOLLOW" | "CHAT_UNLOCKED" | "NEW_MESSAGE";
+type NotificationType = "FOLLOW" | "CHAT_UNLOCKED" | "NEW_MESSAGE" | "ACCOUNT_WARNED" | "ACCOUNT_SUSPENDED" | "BLOG_HIDDEN" | "BLOG_RESTORED";
+
+/** The admin's reason or note carried in `data` (admin-roadmap §1.4, §3.4). */
+function noteOf(n: NotificationPayload): string {
+  if (typeof n.data === "string") return n.data;
+  return n.data?.message ?? "";
+}
+
+function blogIdOf(n: NotificationPayload): string | undefined {
+  return typeof n.data === "object" && n.data ? n.data.blogId : undefined;
+}
 
 function getMessage(n: NotificationPayload) {
   switch (n.type) {
@@ -27,6 +40,14 @@ function getMessage(n: NotificationPayload) {
         ? `${n.fromUserName} sent you ${count} messages`
         : `${n.fromUserName} sent you a message`;
     }
+    case "ACCOUNT_WARNED":
+      return `An admin warned your account${noteOf(n) ? `: ${noteOf(n)}` : "."}`;
+    case "ACCOUNT_SUSPENDED":
+      return `Your account was suspended${noteOf(n) ? `: ${noteOf(n)}` : "."}`;
+    case "BLOG_HIDDEN":
+      return `One of your stories was hidden${noteOf(n) ? `: ${noteOf(n)}` : "."} You can appeal from the story.`;
+    case "BLOG_RESTORED":
+      return "Your story is visible again.";
     default:
       return "You have a new notification";
   }
@@ -36,6 +57,10 @@ const NOTIFICATION_ICON_MAP: Record<NotificationType, LucideIcon> = {
   FOLLOW: UserPlus, // có người theo dõi bạn
   CHAT_UNLOCKED: MessageCircleHeart, // mở khóa trò chuyện
   NEW_MESSAGE: MessageSquare, // tin nhắn mới (thay vì Bell để phân biệt rõ với default)
+  ACCOUNT_WARNED: ShieldAlert,
+  ACCOUNT_SUSPENDED: ShieldAlert,
+  BLOG_HIDDEN: EyeOff,
+  BLOG_RESTORED: Eye,
 };
 
 function getIcon(type: string, className = "w-5 h-5") {
@@ -55,6 +80,13 @@ function targetOf(n: NotificationPayload): { to: string; state?: Record<string, 
       return n.fromUserId ? { to: "/messages", state: { focusUserId: n.fromUserId } } : null;
     case "NEW_MESSAGE":
       return n.conversationId ? { to: "/messages", state: { focusConversationId: n.conversationId } } : null;
+    case "ACCOUNT_WARNED":
+      return { to: "/dashboard" };
+    case "BLOG_HIDDEN":
+    case "BLOG_RESTORED": {
+      const blogId = blogIdOf(n);
+      return blogId ? { to: `/blog/${blogId}` } : null;
+    }
     default:
       return null;
   }
