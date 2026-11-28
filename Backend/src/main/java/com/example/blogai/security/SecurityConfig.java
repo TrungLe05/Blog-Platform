@@ -16,6 +16,7 @@ import lombok.experimental.NonFinal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -55,6 +56,18 @@ public class SecurityConfig {
             "/actuator/prometheus"
     };
 
+    /**
+     * Read-only pages anyone (and search engines) may load without signing in: the feed, a published
+     * story, related stories, tag lists, sitemap and robots. GET only; the story path only matches a
+     * UUID, so the author-only lists /blogs/draft, /blogs/publish and /blogs/author stay private.
+     * Drafts and hidden stories are still refused by BlogService.findVisibleBlog.
+     */
+    private static final String[] PUBLIC_READ_ENDPOINTS = {
+            "/blogs", "/blogs/related", "/blogs/{blogId:[0-9a-fA-F-]{36}}",
+            "/tags", "/tags/top-views", "/tags/top-likes", "/tags/trending-groups",
+            "/seo/sitemap.xml", "/seo/robots.txt"
+    };
+
     /** Only public while springdoc is on; prod turns it off (audit 28/11 M-1). */
     private static final String[] API_DOC_ENDPOINTS = {
             "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
@@ -81,6 +94,7 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests((request) ->
                         request.requestMatchers(publicEndpoints()).permitAll()
+                                .requestMatchers(HttpMethod.GET, PUBLIC_READ_ENDPOINTS).permitAll()
                                 // admin area: role here, @PreAuthorize on each controller, 2FA in AdminAccessInterceptor
                                 .requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
                                 .anyRequest().authenticated()
