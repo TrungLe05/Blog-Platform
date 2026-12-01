@@ -87,6 +87,11 @@ app:
   # Link from the admin overview to Grafana (system metrics); empty = no link
   admin:
     grafana-url: ${GRAFANA_URL:}
+  # In-app copy of the Prometheus metrics for the admin Metrics tab (metrics.MetricsRecorder): one sample of the
+  # MeterRegistry every sample-interval, kept in memory for `retention`; Grafana (via Alloy) is unaffected.
+  metrics:
+    sample-interval: PT30S
+    retention: PT24H
   # Every ${VAR:default} below is set from .env (or the server env); the default only applies when
   # the variable is missing, e.g. in CI. Without a default the app does not start (CI failed on that).
   # Sign-up confirmation email (audit 28/11 S-3): "log" writes the link to the log (dev), "ses" sends it with Amazon SES

@@ -120,3 +120,82 @@ export interface AuditLogEntry {
 /** Backend ErrorCode.ADMIN_2FA_REQUIRED */
 export const ADMIN_2FA_REQUIRED = 1009;
 
+
+// ── system metrics (GET /admin/metrics, backend metrics.MetricsQueryService) ──
+
+export type MetricsRange = "15m" | "1h" | "3h" | "6h" | "12h" | "24h";
+export type StatusClass = "2xx" | "3xx" | "4xx" | "5xx";
+
+export interface MetricsQuery {
+  range: MetricsRange;
+  uri?: string;
+  method?: string;
+  status?: StatusClass;
+  includeInternal?: boolean;
+  feature?: string;
+}
+
+/** One point per step: `t` (epoch ms) plus one value per key; a missing key = no data in that step. */
+export type MetricsPoint = { t: number } & Record<string, number>;
+
+export interface MetricsSeries {
+  /** Fixed order; charts colour by position. */
+  keys: string[];
+  points: MetricsPoint[];
+}
+
+export interface EndpointRow {
+  method: string;
+  uri: string;
+  count: number;
+  errors4xx: number;
+  errors5xx: number;
+  meanSeconds: number;
+  p95Seconds: number | null;
+}
+
+export interface FeatureRow {
+  feature: string;
+  count: number;
+  errors: number;
+  meanSeconds: number;
+  p95Seconds: number | null;
+}
+
+export interface SystemMetrics {
+  fromMs: number;
+  toMs: number;
+  stepSeconds: number;
+  sampleSeconds: number;
+  collectingSinceMs: number;
+  options: { uris: string[]; methods: string[]; aiFeatures: string[] };
+  summary: {
+    requests: number;
+    requestsPerSecond: number;
+    errorRatio5xx: number;
+    latencyP95: number | null;
+    aiCalls: number;
+    aiErrors: number;
+    aiLatencyP95: number | null;
+    heapUsed: number | null;
+    heapMax: number | null;
+    dbActive: number | null;
+    dbMax: number | null;
+    wsSessions: number | null;
+    processCpu: number | null;
+    threads: number | null;
+  };
+  httpRequests: MetricsSeries;
+  httpLatency: MetricsSeries;
+  endpoints: EndpointRow[];
+  aiCalls: MetricsSeries;
+  aiLatency: MetricsSeries;
+  aiFeatures: FeatureRow[];
+  moderationVerdicts: MetricsSeries;
+  logins: MetricsSeries;
+  rateLimited: MetricsSeries;
+  heap: MetricsSeries;
+  cpu: MetricsSeries;
+  dbConnections: MetricsSeries;
+  wsSessions: MetricsSeries;
+}
