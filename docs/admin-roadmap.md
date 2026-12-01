@@ -163,7 +163,7 @@ Trang `/admin`:
 - **Tổng quan:** người dùng mới, bài mới publish, số báo cáo đang mở, số bài bị ẩn, lượt gọi AI (theo ngày và tuần).
 - **Hàng đợi kiểm duyệt:** báo cáo mở, sắp theo mức độ; xem bài và đoạn vi phạm; hành động: giữ nguyên, ẩn hoặc khôi phục bài, cảnh báo hoặc khoá tác giả (mỗi hành động kèm lý do).
 - **Người dùng** (mục 1.4), **Prompt AI** (mục 2.5), **Nhật ký ADMIN** (mục 1.3).
-- Liên kết sang Grafana cho số liệu hệ thống; không dựng lại biểu đồ hệ thống trong app.
+- Liên kết sang Grafana cho số liệu hệ thống. *(Cập nhật 2026-12-01: chủ dự án đổi ý, tab Metrics vẽ lại các panel của Grafana ngay trong app, xem §4.3; Grafana vẫn giữ nguyên.)*
 
 Số liệu nghiệp vụ lấy bằng truy vấn đếm trên DB (có index theo `created_at`), không cần Prometheus.
 
@@ -188,6 +188,15 @@ Số liệu nghiệp vụ lấy bằng truy vấn đếm trên DB (có index the
 - (b) Tự host trong `docker-compose.prod.yml`: nâng EC2 lên t3.medium (theo bảng chi phí trong `deploy-aws.md`, phần EC2 tăng khoảng gấp đôi); Grafana đặt sau Caddy ở một subdomain có đăng nhập, hoặc chỉ truy cập qua SSH tunnel.
 
 Số liệu RDS (CPU, kết nối, dung lượng) xem ở CloudWatch; Grafana đọc được nguồn này nếu cần.
+
+### 4.3 Tab Metrics trong app (`feature/admin-metrics-charts`)
+
+Để xem số liệu hệ thống mà không phải mở Grafana, `/admin?tab=metrics` vẽ lại các panel của `deploy/grafana/codequill-dashboard.json` từ chính `MeterRegistry` mà `/actuator/prometheus` xuất ra. Alloy và Grafana Cloud không đổi.
+
+- **Backend, package `metrics`:** `MetricsRecorder` (`@Scheduled`, mỗi `app.metrics.sample-interval`, mặc định 30 s) lưu phần chênh lệch so với lần lấy mẫu trước: timer `http.server.requests` và `codequill.ai.requests` theo từng bộ tag (kèm histogram rút gọn còn 13 mốc để tính p50/p95/p99), các counter `codequill.*`, và gauge (heap, CPU, HikariCP, WebSocket, thread). Dữ liệu nằm trong RAM, giữ `app.metrics.retention` (24 h) và mất khi khởi động lại; lịch sử dài vẫn ở Grafana.
+- `MetricsQueryService` gom mẫu theo bước (~60 điểm mỗi chart), tính rate và quantile giống `rate()`/`histogram_quantile` của PromQL.
+- `GET /admin/metrics?range=15m|1h|3h|6h|12h|24h&uri=&method=&status=2xx…5xx&includeInternal=&feature=` (`AdminMetricsController`, cùng ba lớp bảo vệ của `/admin/**`). `/actuator/**` bị loại khỏi số liệu HTTP trừ khi `includeInternal=true`.
+- **Frontend:** `features/admin/views/MetricsView` + `components/MetricsLineChart` (SVG tự vẽ, không thêm thư viện; màu series là token `--viz-1…6` trong `index.css`). Bộ lọc nằm trên URL: khoảng thời gian, nhóm mã trạng thái, endpoint, method, tính năng AI, kèm `/actuator`, tự làm mới (tắt/30 s/1 phút/5 phút). Bấm một dòng ở bảng Endpoints hoặc bảng AI để lọc theo nó; legend bật/tắt từng series; nút Table hiện số liệu dạng bảng.
 
 ---
 
@@ -226,6 +235,7 @@ Cấu hình tương ứng: D-1 và D-5 là `app.moderation.auto-hide` (`MODERATI
 | 2 Prompt | `AiPromptKey` (12 key), `ai_prompts` + `ai_prompt_history` (V28), cache, optimistic lock, khôi phục, "Chạy thử" (rate limit 30/giờ) | Không seed bằng migration: bản mặc định nằm trong code, DB chỉ lưu bản ADMIN sửa; "Reset" là xoá bản sửa |
 | 3 Kiểm duyệt | `blogs.moderation_state`, `moderation_reports` (V29). Kiểm tra bất đồng bộ sau commit khi publish/sửa bài đã publish, bỏ qua nếu nội dung không đổi, thử lại mỗi 10 phút nếu lỗi. Mọi truy vấn công khai bỏ bài `HIDDEN`. Báo cáo của người đọc (3 báo cáo → `FLAGGED`), khiếu nại của tác giả, quyết định của ADMIN (giữ/ẩn/khôi phục) | **Chưa có** bộ mẫu và lệnh đo ở 3.6, nên `auto-hide` phải để tắt cho tới khi đo. **Chưa có** báo cáo tin nhắn chat (3.7). Ảnh trong bài chưa được kiểm duyệt |
 | 4.1 Dashboard | `GET /admin/stats` (số liệu + 14 ngày đăng ký/đăng bài), tab Overview, link Grafana (`GRAFANA_URL`) | — |
+| 4.3 Tab Metrics | `metrics.MetricsRecorder` lấy mẫu registry mỗi 30 s (giữ 24 h trong RAM), `GET /admin/metrics` có bộ lọc, tab Metrics với chart và bảng endpoint/AI | Dữ liệu mất khi khởi động lại; nhiều instance backend thì mỗi instance chỉ thấy số liệu của mình |
 | 4.2 Metrics | `micrometer-registry-prometheus`, `/actuator/prometheus` (Caddy trả 404 từ Internet). Metric riêng: `codequill_ai_requests_seconds`, `codequill_moderation_verdicts_total`, `codequill_rate_limited_total`, `codequill_auth_logins_total`, `codequill_ws_sessions`. Alloy đẩy lên Grafana Cloud; dashboard `deploy/grafana/codequill-dashboard.json` | Chưa có cảnh báo (alert rules) trong Grafana; tạo trên Grafana Cloud sau khi có dữ liệu |
 
 Test: `admin.AdminFlowTest` (phân quyền, 2FA, khoá cắt phiên, cảnh báo, prompt) và `moderation.ModerationFlowTest` (model được mock: ẩn, khiếu nại, khôi phục, báo cáo, gắn cờ). Surefire tắt kiểm duyệt cho các test khác (`app.moderation.enabled=false`) để không gọi OpenRouter.

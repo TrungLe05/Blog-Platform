@@ -28,8 +28,16 @@ function DailyBars({ title, data }: { title: string; data: DayCount[] }) {
   );
 }
 
-/** Business numbers (docs/admin-roadmap.md §4.1); system metrics live in Grafana. */
-export function OverviewView({ stats, onOpenQueue }: { stats: AdminStats; onOpenQueue: () => void }) {
+/** Business numbers (docs/admin-roadmap.md §4.1); system metrics are in the Metrics tab and Grafana. */
+export function OverviewView({
+  stats,
+  onOpenQueue,
+  onOpenMetrics,
+}: {
+  stats: AdminStats;
+  onOpenQueue: () => void;
+  onOpenMetrics: () => void;
+}) {
   const kpis = [
     { label: "Users", value: stats.usersTotal, sub: `+${stats.usersNew7d} this week` },
     { label: "Published stories", value: stats.blogsPublished, sub: `+${stats.blogsPublished7d} this week` },
@@ -75,16 +83,22 @@ export function OverviewView({ stats, onOpenQueue }: { stats: AdminStats; onOpen
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">System metrics</h2>
           <p className="text-[13px] text-muted-foreground">
-            Latency, errors, JVM memory, database connections and AI call times are in Grafana.
+            Requests, latency, errors, AI calls, JVM memory and database connections for the last 24 hours are in the
+            Metrics tab; Grafana keeps the long history.
           </p>
         </div>
-        {stats.grafanaUrl ? (
-          <a href={stats.grafanaUrl} target="_blank" rel="noreferrer" className="btn btn-outline">
-            Open Grafana <ExternalLink size={14} />
-          </a>
-        ) : (
-          <span className="text-[13px] text-muted-foreground">Set GRAFANA_URL on the server to link it here.</span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-primary" onClick={onOpenMetrics}>
+            Open metrics
+          </button>
+          {stats.grafanaUrl ? (
+            <a href={stats.grafanaUrl} target="_blank" rel="noreferrer" className="btn btn-outline">
+              Open Grafana <ExternalLink size={14} />
+            </a>
+          ) : (
+            <span className="text-[13px] text-muted-foreground">Set GRAFANA_URL on the server to link Grafana here.</span>
+          )}
+        </div>
       </section>
     </div>
   );

@@ -9,13 +9,17 @@ import {
   AiPromptHistoryEntry,
   AuditLogEntry,
   BlogReview,
+  MetricsQuery,
   ModerationReport,
   ReportSource,
+  SystemMetrics,
 } from "@/features/admin/types/admin.types";
 
 /** /admin/** (docs/admin-roadmap.md). Every call needs an ADMIN with two-factor authentication on. */
 export const adminApi = {
   stats: () => axiosClient.get<ApiResponse<AdminStats>>("/admin/stats"),
+  /** System metrics sampled in the app (last 24 h since the restart); Grafana keeps the long history. */
+  metrics: (params: MetricsQuery) => axiosClient.get<ApiResponse<SystemMetrics>>("/admin/metrics", { params }),
 
   // users
   users: (params: { q?: string; status?: AccountStatus; page?: number; size?: number }) =>
