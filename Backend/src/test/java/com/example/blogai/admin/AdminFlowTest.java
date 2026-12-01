@@ -97,6 +97,21 @@ class AdminFlowTest {
     }
 
     @Test
+    void metricsAreForAdminsOnly() throws Exception {
+        assertThat(as(bob, get("/admin/metrics")).getStatus()).isEqualTo(403);
+        assertThat(call(get("/admin/metrics")).getStatus()).isEqualTo(401);
+
+        MockHttpServletResponse res = as(admin, get("/admin/metrics").param("range", "6h").param("status", "5xx"));
+        assertThat(res.getStatus()).isEqualTo(200);
+        JsonNode result = body(res).path("result");
+        assertThat(result.path("stepSeconds").asLong()).isGreaterThanOrEqualTo(360);
+        assertThat(result.path("httpRequests").path("keys").size()).isEqualTo(4);
+
+        assertThat(as(admin, get("/admin/metrics").param("range", "7d")).getStatus()).isEqualTo(400);
+        assertThat(as(admin, get("/admin/metrics").param("status", "200")).getStatus()).isEqualTo(400);
+    }
+
+    @Test
     void adminsWithoutTwoFactorAreSentToTurnItOn() throws Exception {
         Session noTwoFa = newUser("admin2");
         makeAdmin(noTwoFa, false);

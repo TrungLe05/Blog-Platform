@@ -12,11 +12,13 @@ import { ModerationView } from "@/features/admin/views/ModerationView";
 import { UsersView } from "@/features/admin/views/UsersView";
 import { PromptsView } from "@/features/admin/views/PromptsView";
 import { AuditLogView } from "@/features/admin/views/AuditLogView";
+import { MetricsView } from "@/features/admin/views/MetricsView";
 import { apiErrorCode, extractApiError } from "@/shared/api/apiError";
 import { useSeo } from "@/shared/lib/seo";
 
 const TABS = [
   { key: "overview", label: "Overview" },
+  { key: "metrics", label: "Metrics" },
   { key: "moderation", label: "Moderation" },
   { key: "users", label: "Users" },
   { key: "prompts", label: "AI prompts" },
@@ -100,7 +102,8 @@ export default function AdminPage() {
               ))}
             </nav>
 
-            {tab === "overview" && (stats ? <OverviewView stats={stats} onOpenQueue={() => go("moderation")} /> : <LoadingSpinner />)}
+            {tab === "overview" && (stats ? <OverviewView stats={stats} onOpenQueue={() => go("moderation")} onOpenMetrics={() => go("metrics")} /> : <LoadingSpinner />)}
+            {tab === "metrics" && <MetricsView grafanaUrl={stats?.grafanaUrl} />}
             {tab === "moderation" && <ModerationView />}
             {tab === "users" && <UsersView />}
             {tab === "prompts" && <PromptsView />}
