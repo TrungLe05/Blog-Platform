@@ -98,6 +98,8 @@ app:
   mail:
     provider: ${MAIL_PROVIDER:log}
     from: ${MAIL_FROM:no-reply@localhost}
+    # logo in the email header; empty = {FRONTEND_URL}/email-logo.png (Frontend/public, served by Caddy)
+    logo-url: ${MAIL_LOGO_URL:}
   # Limits on the public auth endpoints, per client IP / email (audit 28/11 S-2); answers 429 + Retry-After
   rate-limit:
     enabled: true
