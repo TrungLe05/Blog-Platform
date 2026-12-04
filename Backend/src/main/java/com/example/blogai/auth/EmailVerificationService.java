@@ -4,6 +4,7 @@ import com.example.blogai.auth.entity.EmailVerificationToken;
 import com.example.blogai.common.exception.AppException;
 import com.example.blogai.common.exception.ErrorCode;
 import com.example.blogai.mail.MailSender;
+import com.example.blogai.mail.MailTemplates;
 import com.example.blogai.user.UserRepository;
 import com.example.blogai.user.entity.AuthProvider;
 import com.example.blogai.user.entity.User;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.util.HtmlUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -41,11 +41,13 @@ import java.util.HexFormat;
 public class EmailVerificationService {
 
     static final Duration TOKEN_TTL = Duration.ofHours(24);
+    private static final String SUBJECT = "Confirm your email for Codequill";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     EmailVerificationTokenRepository tokenRepository;
     UserRepository userRepository;
     MailSender mailSender;
+    MailTemplates mailTemplates;
 
     @NonFinal
     @Value("${app.frontend-url}")
@@ -67,7 +69,7 @@ public class EmailVerificationService {
         String name = user.getFullName();
         Runnable send = () -> {
             try {
-                mailSender.send(to, "Confirm your email for Codequill", textBody(name, link), htmlBody(name, link));
+                mailSender.send(to, SUBJECT, textBody(name, link), htmlBody(name, link));
             } catch (Exception e) {
                 // the account exists either way; the user can ask for a new link
                 log.error("Could not send the verification email to user {}: {}", user.getId(), e.getMessage());
@@ -131,12 +133,18 @@ public class EmailVerificationService {
                 + "The link works once and expires in 24 hours. If you did not sign up, ignore this email.\n";
     }
 
-    private static String htmlBody(String name, String link) {
-        String n = HtmlUtils.htmlEscape(name);
-        String l = HtmlUtils.htmlEscape(link);
-        return "<p>Hi " + n + ",</p>"
-                + "<p>Confirm your email to finish creating your Codequill account:</p>"
-                + "<p><a href=\"" + l + "\">Confirm my email</a></p>"
-                + "<p>The link works once and expires in 24 hours. If you did not sign up, ignore this email.</p>";
+    private String htmlBody(String name, String link) {
+        String p = "<p style=\"margin:0 0 16px 0;\">";
+        return mailTemplates.render(
+                SUBJECT,
+                "One click to finish creating your Codequill account.",
+                "Confirm your email",
+                p + "Hi " + MailTemplates.escape(name) + ",</p>"
+                        + p + "Welcome to Codequill! Confirm your email address to finish creating your account"
+                        + " and start writing, publishing and following other writers.</p>",
+                "Confirm my email",
+                link,
+                "The link works once and expires in 24 hours. If you did not create a Codequill account,"
+                        + " you can safely ignore this email.");
     }
 }
